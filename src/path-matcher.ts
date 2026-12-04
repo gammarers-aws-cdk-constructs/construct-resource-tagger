@@ -1,4 +1,4 @@
-import { IConstruct } from 'constructs';
+import type { IConstruct } from 'constructs';
 import { matchesPathPrefix } from './path-matcher-predicates';
 
 /**

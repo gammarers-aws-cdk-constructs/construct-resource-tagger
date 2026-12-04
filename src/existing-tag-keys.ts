@@ -1,5 +1,5 @@
 import { TagManager, Token } from 'aws-cdk-lib';
-import { IConstruct } from 'constructs';
+import type { IConstruct } from 'constructs';
 
 /** Message carried by {@link ConstructResourceTaggerUnreadableTagsError}. */
 const unreadableTagsMessage = 'Tags cannot be read from the construct.';

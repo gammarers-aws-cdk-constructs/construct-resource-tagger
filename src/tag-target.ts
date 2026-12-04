@@ -1,6 +1,6 @@
 import { CfnResource } from 'aws-cdk-lib';
-import { IConstruct } from 'constructs';
-import { IPathMatcher, PathMatcher } from './path-matcher';
+import type { IConstruct } from 'constructs';
+import { type IPathMatcher, PathMatcher } from './path-matcher';
 
 /**
  * Resource type and path selection shared by tag resolution and tag checks.

@@ -1,5 +1,5 @@
 import { Aspects, type IAspect, type TagProps } from 'aws-cdk-lib';
-import { IConstruct } from 'constructs';
+import type { IConstruct } from 'constructs';
 import { resolveOnConflict, type TagConflict } from './on-conflict';
 import type { IPathMatcher, PathMatcher } from './path-matcher';
 import { ResolveConstructResourceTags, type ConstructResourceTagValues } from './resolve-resource-tags';

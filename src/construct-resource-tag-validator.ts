@@ -1,5 +1,5 @@
 import { Aspects, type IAspect } from 'aws-cdk-lib';
-import { IConstruct } from 'constructs';
+import type { IConstruct } from 'constructs';
 import { CheckResourceTagKeys } from './check-resource-tag-keys';
 import type { IPathMatcher, PathMatcher } from './path-matcher';
 import { validateAspectPriority } from './tag-aspect-priority';

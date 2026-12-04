@@ -1,5 +1,5 @@
-import { Annotations, IAspect, TagManager, type TagProps } from 'aws-cdk-lib';
-import { IConstruct } from 'constructs';
+import { Annotations, type IAspect, TagManager, type TagProps } from 'aws-cdk-lib';
+import type { IConstruct } from 'constructs';
 import { ConstructResourceTaggerUnreadableTagsError, readAppliedTags, type AppliedTag } from './existing-tag-keys';
 import { TagConflict } from './on-conflict';
 import { matchesTagTarget, type TagTarget } from './tag-target';
