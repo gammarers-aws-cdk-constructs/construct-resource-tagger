@@ -43,7 +43,6 @@ describe('ConstructResourceTagValidator', () => {
     const stack = new Stack(app, 'TestStack');
     Aspects.of(stack).add(validator(['env', 'team']));
     new CfnBucket(stack, 'Bucket', {
-      bucketName: 'construct-resource-tag-validator-present',
       tags: [
         { key: 'env', value: 'prod' },
         { key: 'team', value: 'platform' },
@@ -62,9 +61,7 @@ describe('ConstructResourceTagValidator', () => {
   test('should report each missing required tag key', () => {
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tag-validator-missing',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       validator(['env', 'team']),
     );
@@ -77,7 +74,6 @@ describe('ConstructResourceTagValidator', () => {
     const annotations = annotationsFor(
       (stack) => {
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tag-validator-partial',
           tags: [{ key: 'env', value: 'staging' }],
         });
       },
@@ -92,9 +88,7 @@ describe('ConstructResourceTagValidator', () => {
     const annotations = annotationsFor(
       (stack) => {
         new CfnVPC(stack, 'Vpc', { cidrBlock: '10.0.0.0/16' });
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tag-validator-other-type',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       validator(['env']),
     );
@@ -106,13 +100,9 @@ describe('ConstructResourceTagValidator', () => {
   test('should report only resources whose construct path matches pathFilter', () => {
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Outside', {
-          bucketName: 'construct-resource-tag-validator-outside',
-        });
+        new CfnBucket(stack, 'Outside');
         const nested = new Construct(stack, 'Filtered');
-        new CfnBucket(nested, 'Inside', {
-          bucketName: 'construct-resource-tag-validator-inside',
-        });
+        new CfnBucket(nested, 'Inside');
       },
       validator(['env'], { pathFilter: 'Filtered' }),
     );
@@ -160,9 +150,7 @@ describe('ConstructResourceTagValidator', () => {
       }),
     );
     Aspects.of(stack).add(validator(['env', 'team']));
-    new CfnBucket(stack, 'Bucket', {
-      bucketName: 'construct-resource-tag-validator-after-tagger',
-    });
+    new CfnBucket(stack, 'Bucket');
 
     Template.fromStack(stack);
   });
@@ -177,9 +165,7 @@ describe('ConstructResourceTagValidator', () => {
         tags: { env: 'prod' },
       }),
     );
-    new CfnBucket(stack, 'Bucket', {
-      bucketName: 'construct-resource-tag-validator-before-tagger',
-    });
+    new CfnBucket(stack, 'Bucket');
 
     Template.fromStack(stack).hasResourceProperties('AWS::S3::Bucket', {
       Tags: Match.arrayWith([Match.objectLike({ Key: 'env', Value: 'prod' })]),
@@ -191,9 +177,7 @@ describe('ConstructResourceTagValidator', () => {
 
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tag-validator-unreadable',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       validator(['env']),
     );
@@ -216,9 +200,7 @@ describe('ConstructResourceTagValidator', () => {
       expect(() =>
         annotationsFor(
           (stack) => {
-            new CfnBucket(stack, 'Bucket', {
-              bucketName: 'construct-resource-tag-validator-unexpected-read',
-            });
+            new CfnBucket(stack, 'Bucket');
           },
           validator(['env']),
         ),
@@ -233,9 +215,7 @@ describe('ConstructResourceTagValidator', () => {
 
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tag-validator-non-array',
-        });
+        new CfnBucket(stack, 'Bucket');
         tagManagerOfSpy.mockReturnValue(asTagManager({
           renderTags: () => ({ Key: 'env', Value: 'manual' }),
         }));
@@ -257,9 +237,7 @@ describe('ConstructResourceTagValidator', () => {
 
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tag-validator-unrecognized',
-        });
+        new CfnBucket(stack, 'Bucket');
         tagManagerOfSpy.mockReturnValue(asTagManager({
           renderTags: () => [null, 'invalid', { other: 'value' }],
         }));

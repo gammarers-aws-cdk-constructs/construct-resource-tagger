@@ -31,9 +31,7 @@ describe('ConstructResourceTagPolicy', () => {
       scopes: [stack],
       policies: [bucketPolicy({ env: 'prod', team: 'platform' })],
     });
-    new CfnBucket(stack, 'Bucket', {
-      bucketName: 'construct-resource-tag-policy-apply',
-    });
+    new CfnBucket(stack, 'Bucket');
 
     Template.fromStack(stack).hasResourceProperties('AWS::S3::Bucket', {
       Tags: Match.arrayWith([
@@ -53,9 +51,7 @@ describe('ConstructResourceTagPolicy', () => {
       scopes: [stack],
       policies: [bucketPolicy(tags)],
     });
-    new CfnBucket(stack, 'Bucket', {
-      bucketName: 'construct-resource-tag-policy-callback',
-    });
+    new CfnBucket(stack, 'Bucket');
 
     Template.fromStack(stack).hasResourceProperties('AWS::S3::Bucket', {
       Tags: Match.arrayWith([tagMatch('id', 'Bucket')]),
@@ -70,21 +66,15 @@ describe('ConstructResourceTagPolicy', () => {
       scopes: [stack],
       policies: [bucketPolicy({ env: 'prod' }, { pathFilter: 'Filtered' })],
     });
-    new CfnBucket(stack, 'Outside', {
-      bucketName: 'construct-resource-tag-policy-outside',
-    });
+    new CfnBucket(stack, 'Outside');
     const filtered = new Construct(stack, 'Filtered');
-    new CfnBucket(filtered, 'Inside', {
-      bucketName: 'construct-resource-tag-policy-inside',
-    });
+    new CfnBucket(filtered, 'Inside');
 
     const template = Template.fromStack(stack);
     template.hasResourceProperties('AWS::S3::Bucket', {
-      BucketName: 'construct-resource-tag-policy-inside',
       Tags: Match.arrayWith([tagMatch('env', 'prod')]),
     });
     template.hasResourceProperties('AWS::S3::Bucket', {
-      BucketName: 'construct-resource-tag-policy-outside',
       Tags: Match.absent(),
     });
   });
@@ -99,9 +89,7 @@ describe('ConstructResourceTagPolicy', () => {
         bucketPolicy({ env: 'second' }),
       ],
     });
-    new CfnBucket(stack, 'Bucket', {
-      bucketName: 'construct-resource-tag-policy-later',
-    });
+    new CfnBucket(stack, 'Bucket');
 
     const template = Template.fromStack(stack);
     template.hasResourceProperties('AWS::S3::Bucket', {
@@ -125,12 +113,8 @@ describe('ConstructResourceTagPolicy', () => {
       scopes: [prod, staging],
       policies: [bucketPolicy({ owner: 'platform' })],
     });
-    new CfnBucket(prod, 'Bucket', {
-      bucketName: 'construct-resource-tag-policy-prod',
-    });
-    new CfnBucket(staging, 'Bucket', {
-      bucketName: 'construct-resource-tag-policy-staging',
-    });
+    new CfnBucket(prod, 'Bucket');
+    new CfnBucket(staging, 'Bucket');
 
     for (const stack of [prod, staging]) {
       Template.fromStack(stack).hasResourceProperties('AWS::S3::Bucket', {
@@ -146,9 +130,7 @@ describe('ConstructResourceTagPolicy', () => {
       resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
       tags: { env: 'prod' },
     }));
-    new CfnBucket(stack, 'Bucket', {
-      bucketName: 'construct-resource-tag-policy-tagger-only',
-    });
+    new CfnBucket(stack, 'Bucket');
     new CfnVPC(stack, 'Vpc', { cidrBlock: '10.0.0.0/16' });
 
     const template = Template.fromStack(stack);
@@ -167,9 +149,7 @@ describe('ConstructResourceTagPolicy', () => {
       resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
       requiredTagKeys: ['env'],
     }));
-    const bucket = new CfnBucket(stack, 'Bucket', {
-      bucketName: 'construct-resource-tag-policy-validator-only',
-    });
+    const bucket = new CfnBucket(stack, 'Bucket');
 
     Annotations.fromStack(stack).hasError(
       '/TestStack/Bucket',

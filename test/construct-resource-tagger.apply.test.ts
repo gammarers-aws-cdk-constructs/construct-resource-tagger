@@ -29,10 +29,8 @@ describe('ConstructResourceTagger.apply', () => {
       ],
     });
 
-    new CfnBucket(stack, 'Bucket', {
-      bucketName: 'apply-resource-taggers-bucket',
-    });
-    new CfnQueue(stack, 'Queue', {});
+    new CfnBucket(stack, 'Bucket');
+    new CfnQueue(stack, 'Queue');
 
     const template = Template.fromStack(stack);
     template.hasResourceProperties('AWS::S3::Bucket', {
@@ -58,12 +56,8 @@ describe('ConstructResourceTagger.apply', () => {
       taggers: [bucketTagger({ owner: 'platform' })],
     });
 
-    new CfnBucket(prod, 'Bucket', {
-      bucketName: 'apply-resource-taggers-prod',
-    });
-    new CfnBucket(staging, 'Bucket', {
-      bucketName: 'apply-resource-taggers-staging',
-    });
+    new CfnBucket(prod, 'Bucket');
+    new CfnBucket(staging, 'Bucket');
 
     for (const stack of [prod, staging]) {
       Template.fromStack(stack).hasResourceProperties('AWS::S3::Bucket', {
@@ -84,9 +78,7 @@ describe('ConstructResourceTagger.apply', () => {
       ],
     });
 
-    new CfnBucket(stack, 'Bucket', {
-      bucketName: 'apply-resource-taggers-overwrite',
-    });
+    new CfnBucket(stack, 'Bucket');
 
     const template = Template.fromStack(stack);
     template.hasResourceProperties('AWS::S3::Bucket', {

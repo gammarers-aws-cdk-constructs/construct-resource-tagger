@@ -3,7 +3,7 @@ import { Annotations, Match, Template } from 'aws-cdk-lib/assertions';
 import { CfnAutoScalingGroup } from 'aws-cdk-lib/aws-autoscaling';
 import { CfnTable } from 'aws-cdk-lib/aws-dynamodb';
 import { CfnVPC } from 'aws-cdk-lib/aws-ec2';
-import { CfnPolicy, CfnRole, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
+import { CfnPolicy, CfnRole, Policy, PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { Bucket, CfnBucket, CfnBucketPolicy } from 'aws-cdk-lib/aws-s3';
 import { CfnQueue } from 'aws-cdk-lib/aws-sqs';
 import { CfnParameter as SsmParameter } from 'aws-cdk-lib/aws-ssm';
@@ -57,9 +57,7 @@ describe('ConstructResourceTagger', () => {
   test('should apply tags to L1 resources of the configured type', () => {
     const template = synth(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-prod',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -94,13 +92,9 @@ describe('ConstructResourceTagger', () => {
   test('should tag only resources whose construct path matches pathFilter at segment boundaries', () => {
     const template = synth(
       (stack) => {
-        new CfnBucket(stack, 'Outside', {
-          bucketName: 'construct-resource-tagger-outside',
-        });
+        new CfnBucket(stack, 'Outside');
         const nested = new Construct(stack, 'Filtered');
-        new CfnBucket(nested, 'Inside', {
-          bucketName: 'construct-resource-tagger-inside',
-        });
+        new CfnBucket(nested, 'Inside');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -126,13 +120,9 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         const nonProd = new Construct(stack, 'NonProd');
-        new CfnBucket(nonProd, 'NonProdBucket', {
-          bucketName: 'construct-resource-tagger-nonprod',
-        });
+        new CfnBucket(nonProd, 'NonProdBucket');
         const prod = new Construct(stack, 'Prod');
-        new CfnBucket(prod, 'ProdBucket', {
-          bucketName: 'construct-resource-tagger-prod',
-        });
+        new CfnBucket(prod, 'ProdBucket');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -158,13 +148,9 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         const nonProd = new Construct(stack, 'NonProd');
-        new CfnBucket(nonProd, 'NonProdBucket', {
-          bucketName: 'construct-resource-tagger-pattern-nonprod',
-        });
+        new CfnBucket(nonProd, 'NonProdBucket');
         const prod = new Construct(stack, 'Prod');
-        new CfnBucket(prod, 'ProdBucket', {
-          bucketName: 'construct-resource-tagger-pattern-prod',
-        });
+        new CfnBucket(prod, 'ProdBucket');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -194,13 +180,9 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         const skip = new Construct(stack, 'Skip');
-        new CfnBucket(skip, 'SkippedBucket', {
-          bucketName: 'construct-resource-tagger-skip',
-        });
+        new CfnBucket(skip, 'SkippedBucket');
         const keep = new Construct(stack, 'Keep');
-        new CfnBucket(keep, 'KeptBucket', {
-          bucketName: 'construct-resource-tagger-keep',
-        });
+        new CfnBucket(keep, 'KeptBucket');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -237,18 +219,15 @@ describe('ConstructResourceTagger', () => {
   test('should apply tags to multiple configured resource types', () => {
     const template = synth(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-bucket',
-        });
+        new CfnBucket(stack, 'Bucket');
         new CfnTable(stack, 'Table', {
-          tableName: 'construct-resource-tagger-table',
           attributeDefinitions: [
             { attributeName: 'id', attributeType: 'S' },
           ],
           keySchema: [{ attributeName: 'id', keyType: 'HASH' }],
           billingMode: 'PAY_PER_REQUEST',
         });
-        new CfnQueue(stack, 'Queue', {});
+        new CfnQueue(stack, 'Queue');
         new CfnVPC(stack, 'Vpc', { cidrBlock: '10.0.0.0/16' });
       },
       {
@@ -293,7 +272,6 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-overwrite-default',
           tags: [{ key: 'env', value: 'manual' }],
         });
       },
@@ -315,7 +293,6 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-keep-replaces-property',
           tags: [{ key: 'env', value: 'manual' }],
         });
       },
@@ -338,7 +315,6 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-keep-property',
           tags: [{ key: 'env', value: 'manual' }],
         });
       },
@@ -364,9 +340,7 @@ describe('ConstructResourceTagger', () => {
 
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-keep-unreadable',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -392,9 +366,7 @@ describe('ConstructResourceTagger', () => {
       expect(() =>
         synth(
           (stack) => {
-            new CfnBucket(stack, 'Bucket', {
-              bucketName: 'construct-resource-tagger-unexpected-read',
-            });
+            new CfnBucket(stack, 'Bucket');
           },
           {
             resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -438,9 +410,7 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         const parent = new Construct(stack, 'Parent');
-        new CfnBucket(parent, 'Bucket', {
-          bucketName: 'construct-resource-tagger-parent-priority',
-        });
+        new CfnBucket(parent, 'Bucket');
         Tags.of(parent).add('env', 'from-parent', { priority: 40 });
       },
       {
@@ -460,9 +430,7 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         const parent = new Construct(stack, 'Parent');
-        new CfnBucket(parent, 'Bucket', {
-          bucketName: 'construct-resource-tagger-parent-keep',
-        });
+        new CfnBucket(parent, 'Bucket');
         Tags.of(parent).add('env', 'from-parent');
       },
       {
@@ -489,13 +457,9 @@ describe('ConstructResourceTagger', () => {
   test('should tag all matching resources when pathFilter is omitted', () => {
     const template = synth(
       (stack) => {
-        new CfnBucket(stack, 'One', {
-          bucketName: 'construct-resource-tagger-one',
-        });
+        new CfnBucket(stack, 'One');
         const nested = new Construct(stack, 'Nested');
-        new CfnBucket(nested, 'Two', {
-          bucketName: 'construct-resource-tagger-two',
-        });
+        new CfnBucket(nested, 'Two');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -514,9 +478,7 @@ describe('ConstructResourceTagger', () => {
   test('should overwrite lower-priority tags when tagProps.priority is higher', () => {
     const template = synth(
       (stack) => {
-        const bucket = new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-priority-high',
-        });
+        const bucket = new CfnBucket(stack, 'Bucket');
         Tags.of(bucket).add('env', 'existing', { priority: 100 });
       },
       {
@@ -534,9 +496,7 @@ describe('ConstructResourceTagger', () => {
   test('should keep higher-priority tags when tagProps.priority is lower', () => {
     const template = synth(
       (stack) => {
-        const bucket = new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-priority-low',
-        });
+        const bucket = new CfnBucket(stack, 'Bucket');
         Tags.of(bucket).add('env', 'existing', { priority: 300 });
       },
       {
@@ -585,7 +545,6 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-keep-unrelated',
           tags: [
             { key: 'env', value: 'manual' },
             { key: 'owner', value: 'alice' },
@@ -611,7 +570,6 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-keep-unrelated-no-overwrite',
           tags: [
             { key: 'env', value: 'manual' },
             { key: 'owner', value: 'alice' },
@@ -638,14 +596,17 @@ describe('ConstructResourceTagger', () => {
   test('should synthesize without Tags when the configured resource type is not taggable', () => {
     const template = synth(
       (stack) => {
-        new CfnPolicy(stack, 'Policy', {
-          policyName: 'construct-resource-tagger-untaggable',
-          policyDocument: {
-            Version: '2012-10-17',
-            Statement: [
-              { Effect: 'Allow', Action: 's3:ListBucket', Resource: '*' },
-            ],
-          },
+        const role = new Role(stack, 'Role', {
+          assumedBy: new ServicePrincipal('lambda.amazonaws.com'),
+        });
+        new Policy(stack, 'Policy', {
+          roles: [role],
+          statements: [
+            new PolicyStatement({
+              actions: ['s3:ListBucket'],
+              resources: ['*'],
+            }),
+          ],
         });
       },
       {
@@ -663,11 +624,9 @@ describe('ConstructResourceTagger', () => {
   test('should tag taggable resources and skip untaggable ones in the same stack', () => {
     const template = synth(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-mixed-taggable',
-        });
+        const bucket = new CfnBucket(stack, 'Bucket');
         new CfnBucketPolicy(stack, 'Policy', {
-          bucket: 'construct-resource-tagger-mixed-taggable',
+          bucket: bucket.ref,
           policyDocument: {
             Version: '2012-10-17',
             Statement: [
@@ -755,9 +714,7 @@ describe('ConstructResourceTagger', () => {
   test('should apply tags from multiple aspects when keys differ', () => {
     const template = synthWithAspects(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-multi-aspect-keys',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       new ConstructResourceTagger({
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -780,9 +737,7 @@ describe('ConstructResourceTagger', () => {
   test('should let the later aspect win when both overwrite the same key', () => {
     const template = synthWithAspects(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-multi-aspect-overwrite',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       new ConstructResourceTagger({
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -807,9 +762,7 @@ describe('ConstructResourceTagger', () => {
   test('should let the higher-priority aspect win regardless of registration order', () => {
     const template = synthWithAspects(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-multi-aspect-priority',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       new ConstructResourceTagger({
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -831,9 +784,7 @@ describe('ConstructResourceTagger', () => {
   test('should apply tag values derived from stack name, construct id, and path', () => {
     const template = synth(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-dynamic',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -859,12 +810,8 @@ describe('ConstructResourceTagger', () => {
   test('should resolve callback tags separately for each matching resource', () => {
     const template = synth(
       (stack) => {
-        new CfnBucket(stack, 'First', {
-          bucketName: 'construct-resource-tagger-dynamic-first',
-        });
-        new CfnBucket(stack, 'Second', {
-          bucketName: 'construct-resource-tagger-dynamic-second',
-        });
+        new CfnBucket(stack, 'First');
+        new CfnBucket(stack, 'Second');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -875,11 +822,9 @@ describe('ConstructResourceTagger', () => {
     );
 
     template.hasResourceProperties('AWS::S3::Bucket', {
-      BucketName: 'construct-resource-tagger-dynamic-first',
       Tags: Match.arrayWith([tagMatch('id', 'First')]),
     });
     template.hasResourceProperties('AWS::S3::Bucket', {
-      BucketName: 'construct-resource-tagger-dynamic-second',
       Tags: Match.arrayWith([tagMatch('id', 'Second')]),
     });
   });
@@ -892,9 +837,7 @@ describe('ConstructResourceTagger', () => {
     synth(
       (stack) => {
         new CfnVPC(stack, 'Vpc', { cidrBlock: '10.0.0.0/16' });
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-dynamic-callback',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -913,13 +856,9 @@ describe('ConstructResourceTagger', () => {
 
     synth(
       (stack) => {
-        new CfnBucket(stack, 'Outside', {
-          bucketName: 'construct-resource-tagger-dynamic-outside',
-        });
+        new CfnBucket(stack, 'Outside');
         const nested = new Construct(stack, 'Filtered');
-        new CfnBucket(nested, 'Inside', {
-          bucketName: 'construct-resource-tagger-dynamic-inside',
-        });
+        new CfnBucket(nested, 'Inside');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -936,7 +875,6 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-dynamic-skip-existing',
           tags: [{ key: 'env', value: 'manual' }],
         });
       },
@@ -964,9 +902,7 @@ describe('ConstructResourceTagger', () => {
   test('should keep a higher-priority tag when onConflict is keep', () => {
     const template = synth(
       (stack) => {
-        const bucket = new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-keep-higher',
-        });
+        const bucket = new CfnBucket(stack, 'Bucket');
         Tags.of(bucket).add('env', 'existing', { priority: 400 });
       },
       {
@@ -986,9 +922,7 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         const parent = new Construct(stack, 'Parent');
-        new CfnBucket(parent, 'Bucket', {
-          bucketName: 'construct-resource-tagger-parent-overwrite',
-        });
+        new CfnBucket(parent, 'Bucket');
         Tags.of(parent).add('env', 'from-parent');
       },
       {
@@ -1007,7 +941,6 @@ describe('ConstructResourceTagger', () => {
     const annotations = annotationsFor(
       (stack) => {
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-error-differs',
           tags: [{ key: 'env', value: 'manual' }],
         });
       },
@@ -1026,7 +959,6 @@ describe('ConstructResourceTagger', () => {
     const template = synth(
       (stack) => {
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-error-match',
           tags: [{ key: 'env', value: 'prod' }],
         });
       },
@@ -1053,7 +985,6 @@ describe('ConstructResourceTagger', () => {
           default: 'staging',
         });
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-unresolved-keep',
           tags: [{ key: 'env', value: env.valueAsString }],
         });
       },
@@ -1086,7 +1017,6 @@ describe('ConstructResourceTagger', () => {
           default: 'staging',
         });
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-unresolved-error',
           tags: [{ key: 'env', value: env.valueAsString }],
         });
       },
@@ -1106,9 +1036,7 @@ describe('ConstructResourceTagger', () => {
   test('should skip resources excluded by tagProps.excludeResourceTypes', () => {
     const template = synth(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-excluded',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -1137,9 +1065,7 @@ describe('ConstructResourceTagger', () => {
       expect(() =>
         annotationsFor(
           (stack) => {
-            new CfnBucket(stack, 'Bucket', {
-              bucketName: 'construct-resource-tagger-list-throws',
-            });
+            new CfnBucket(stack, 'Bucket');
           },
           {
             resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -1161,9 +1087,7 @@ describe('ConstructResourceTagger', () => {
 
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-no-priorities',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -1189,9 +1113,7 @@ describe('ConstructResourceTagger', () => {
 
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-missing-priority',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       {
         resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
@@ -1216,7 +1138,6 @@ describe('ConstructResourceTagger', () => {
           default: 'staging',
         });
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tagger-unresolved-key',
           tags: [{ key: env.valueAsString, value: 'manual' }],
         });
       },
@@ -1244,9 +1165,7 @@ describe('ConstructResourceTagger', () => {
       resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
       tags: { env: 'prod' },
     }));
-    new CfnBucket(stack, 'Bucket', {
-      bucketName: 'construct-resource-tagger-priority-exhausted',
-    });
+    new CfnBucket(stack, 'Bucket');
 
     expect(() => Template.fromStack(stack)).toThrow('tag conflict aspect priority exhausted.');
   });
