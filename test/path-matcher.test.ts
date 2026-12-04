@@ -1,4 +1,4 @@
-import { IConstruct } from 'constructs';
+import type { IConstruct } from 'constructs';
 import { PathMatcher } from '../src';
 
 const constructAt = (path: string): IConstruct =>

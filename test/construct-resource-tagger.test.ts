@@ -7,8 +7,8 @@ import { CfnPolicy, CfnRole, Policy, PolicyStatement, Role, ServicePrincipal } f
 import { Bucket, CfnBucket, CfnBucketPolicy } from 'aws-cdk-lib/aws-s3';
 import { CfnQueue } from 'aws-cdk-lib/aws-sqs';
 import { CfnParameter as SsmParameter } from 'aws-cdk-lib/aws-ssm';
-import { Construct, IConstruct } from 'constructs';
-import { ConstructResourceTagger, IPathMatcher, PathMatcher, TagConflict } from '../src';
+import { Construct, type IConstruct } from 'constructs';
+import { ConstructResourceTagger, type IPathMatcher, PathMatcher, TagConflict } from '../src';
 
 const tagMatch = (key: string, value: string) =>
   Match.objectLike({ Key: key, Value: value });
