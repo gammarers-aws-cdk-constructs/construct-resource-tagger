@@ -25,7 +25,7 @@ export interface ConstructResourceTagValidatorProps {
    *
    * Cannot be combined with {@link pathMatcher}.
    *
-   * @see PathMatcher.prefix
+   * {@link PathMatcher.prefix}
    */
   readonly pathFilter?: string;
   /**

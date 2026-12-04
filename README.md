@@ -84,9 +84,7 @@ Aspects.of(stack).add(
   }),
 );
 
-new CfnBucket(stack, 'Bucket', {
-  bucketName: 'my-example-bucket',
-});
+new CfnBucket(stack, 'Bucket');
 
 app.synth();
 ```
@@ -94,7 +92,7 @@ app.synth();
 Deploy checklist:
 
 1. Install this package and peers (`aws-cdk-lib`, `constructs`) in your CDK app.
-2. Choose a globally unique `bucketName`. Change `resourceTypes` and the L1 resource when you are not tagging an S3 bucket.
+2. Change `resourceTypes` and the L1 resource when you are not tagging an S3 bucket. The bucket name is generated.
 3. From the CDK app: `npx cdk deploy MyStack`
 
 ### Dynamic tag values
@@ -184,8 +182,8 @@ Aspects.of(stack).add(
   }),
 );
 
-new CfnBucket(stack, 'Outside', { bucketName: 'outside-bucket' }); // not tagged
-new CfnBucket(nested, 'Inside', { bucketName: 'inside-bucket' }); // tagged
+new CfnBucket(stack, 'Outside'); // not tagged
+new CfnBucket(nested, 'Inside'); // tagged
 ```
 
 ### Regular expressions and custom predicates with `pathMatcher`
@@ -228,7 +226,6 @@ import { CfnBucket } from 'aws-cdk-lib/aws-s3';
 import { ConstructResourceTagger, TagConflict } from 'construct-resource-tagger';
 
 new CfnBucket(stack, 'Bucket', {
-  bucketName: 'my-example-bucket',
   tags: [{ key: 'env', value: 'staging' }],
 });
 

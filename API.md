@@ -182,7 +182,7 @@ Optional construct path prefix matched at `/`-delimited segment boundaries. `"Pr
 
 Cannot be combined with {@link pathMatcher}.
 
-> [PathMatcher.prefix](PathMatcher.prefix)
+{@link PathMatcher.prefix}
 
 ---
 
@@ -385,7 +385,7 @@ Optional construct path prefix matched at `/`-delimited segment boundaries. `"Pr
 
 Cannot be combined with {@link pathMatcher}.
 
-> [PathMatcher.prefix](PathMatcher.prefix)
+{@link PathMatcher.prefix}
 
 ---
 
@@ -724,8 +724,8 @@ Path segments to match (for example `Prod` or `App/Prod`).
 
 Decides whether a construct is selected based on its location in the construct tree.
 
-{@link ConstructResourceTagger } applies tags to a selected construct.
-{@link ConstructResourceTagValidator } checks required tag keys on a selected construct.
+{@link construct-resource-tagger.ConstructResourceTagger } applies tags to a selected construct.
+{@link construct-resource-tagger.ConstructResourceTagValidator } checks required tag keys on a selected construct.
 
 #### Methods <a name="Methods" id="Methods"></a>
 
