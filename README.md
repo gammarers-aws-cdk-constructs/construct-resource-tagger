@@ -19,6 +19,7 @@ AWS CDK aspects that apply tags to matching L1 (`CfnResource`) resources during 
 - Forward CDK `TagProps` such as `priority` and `applyToLaunchedInstances` (`tagProps`)
 - Register once on a scope with `Aspects.of(scope).add(...)`
 - Register one ordered list of taggers on one or more scopes with `ConstructResourceTagger.apply`
+- Register one tag policy that applies tags and then checks those keys (`ConstructResourceTagPolicy.apply`)
 - Report missing required tag keys on matching L1 resources with `ConstructResourceTagValidator`
 - Leave a construct unchanged when it is not a matching L1 resource, or when its path does not match
 
@@ -30,7 +31,7 @@ Conflict resolution runs in a later aspect, after CDK has expanded `Tags.of` ont
 
 Constructs that are not L1 resources, whose CloudFormation type is not listed, or whose path does not match, are left unchanged. `tagProps` supplies `priority`, `applyToLaunchedInstances`, `includeResourceTypes`, and `excludeResourceTypes`. With the default conflict mode, a later tagger overwrites the same key when tag priorities are equal.
 
-`ConstructResourceTagValidator` checks that required tag keys are present on matching L1 resources. It does not apply tags. Register it after the taggers on the same scope when those taggers should satisfy the check. Aspects run in registration order. A missing key, or tags that cannot be read, adds an error annotation and synthesis fails. Resources of other types, and resources outside `pathFilter` or `pathMatcher`, are left unchanged.
+`ConstructResourceTagPolicy` stores the resource types, path filter, and tags once. `ConstructResourceTagPolicy.apply` registers tag resolution before read-only aspects, then registers the key check at CDK's read-only aspect priority. The check requires the keys that policy applied on that resource. A function passed as `tags` may run again for the check. `ConstructResourceTagValidator` only checks `requiredTagKeys`. Its check also runs at the read-only priority, so a validator registered before a tagger still sees the applied tags. `ConstructResourceTagger` only applies tags. A missing key, or tags that cannot be read, adds an error annotation and synthesis fails. Resources of other types, and resources outside `pathFilter` or `pathMatcher`, are left unchanged.
 
 ## Installation
 
@@ -272,18 +273,28 @@ Aspects.of(stack).add(
 
 ### Require tag keys
 
-`ConstructResourceTagValidator` checks keys only. Register it after the taggers that should supply those keys:
+`ConstructResourceTagPolicy.apply` applies the tags and then checks that those keys are present. The check runs after tag resolution, including when several policies are registered together:
 
 ```typescript
 import { CfnBucket } from 'aws-cdk-lib/aws-s3';
-import { ConstructResourceTagger, ConstructResourceTagValidator } from 'construct-resource-tagger';
+import { ConstructResourceTagPolicy } from 'construct-resource-tagger';
 
-Aspects.of(stack).add(
-  new ConstructResourceTagger({
-    resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
-    tags: { env: 'prod', team: 'platform' },
-  }),
-);
+ConstructResourceTagPolicy.apply({
+  scopes: [stack],
+  policies: [
+    new ConstructResourceTagPolicy({
+      resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
+      tags: { env: 'prod', team: 'platform' },
+    }),
+  ],
+});
+```
+
+`ConstructResourceTagValidator` checks keys only and does not apply tags. Use it when the keys come from somewhere other than one policy:
+
+```typescript
+import { CfnBucket } from 'aws-cdk-lib/aws-s3';
+import { ConstructResourceTagValidator } from 'construct-resource-tagger';
 
 Aspects.of(stack).add(
   new ConstructResourceTagValidator({
@@ -304,14 +315,23 @@ Aspects.of(stack).add(
 | `pathFilter` | `string` | No | When set, only resources whose construct path matches this prefix at `/`-delimited segment boundaries are tagged. Cannot be combined with `pathMatcher`. |
 | `pathMatcher` | `IPathMatcher` | No | Custom path matcher (`PathMatcher.pattern(...)` or `{ matches: (node) => boolean }`). Cannot be combined with `pathFilter`. |
 | `onConflict` | `TagConflict` | No | `keep` leaves an existing tag unless the policy priority is higher. `overwrite` applies the policy tag when its priority is greater than or equal to the existing tag (default). `error` fails synthesis when a comparable existing value differs |
-| `tagProps` | `TagProps` | No | Options forwarded to `Tags.of(node).add(...)`, such as `priority` and `applyToLaunchedInstances` |
+| `tagProps` | `TagProps` | No | Priority and resource-type options for each applied tag, such as `priority`, `applyToLaunchedInstances`, `includeResourceTypes`, and `excludeResourceTypes` |
 
 `ConstructResourceTagger.apply` accepts the following options.
 
 | Option | Type | Required | Description |
 |--------|------|----------|-------------|
 | `scopes` | `IConstruct[]` | Yes | Scopes that receive every tagger. Must contain at least one scope. |
-| `taggers` | `ConstructResourceTagger[]` | Yes | Aspects registered on each scope, in array order. With the default conflict mode, a later tagger overwrites the same key when tag priorities are equal. Must contain at least one tagger. |
+| `taggers` | `ConstructResourceTagger[]` | Yes | Aspects registered on each scope, in array order, at the tag-resolution priority for each index. With the default conflict mode, a later tagger overwrites the same key when tag priorities are equal. Must contain at least one tagger. |
+
+`ConstructResourceTagPolicy` accepts the same `resourceTypes`, `tags`, `pathFilter`, `pathMatcher`, `onConflict`, and `tagProps` values as `ConstructResourceTagger`. The keys it applies are the keys it checks.
+
+`ConstructResourceTagPolicy.apply` accepts the following options.
+
+| Option | Type | Required | Description |
+|--------|------|----------|-------------|
+| `scopes` | `IConstruct[]` | Yes | Scopes that receive every policy. Must contain at least one scope. |
+| `policies` | `ConstructResourceTagPolicy[]` | Yes | Policies registered on each scope, in array order. Tag resolution runs before the key check. A later policy can replace an equal-priority tag. Must contain at least one policy. |
 
 `ConstructResourceTagValidator` accepts the following options.
 

@@ -48,8 +48,60 @@ public readonly taggers: ConstructResourceTagger[];
 
 Aspects registered on each scope, in array order.
 
+Each tagger is registered at the tag-resolution priority for its index.
 With the default conflict mode, a later tagger overwrites the same tag key when priorities are equal.
 Must contain at least one tagger.
+
+---
+
+### ApplyResourceTagPoliciesProps <a name="ApplyResourceTagPoliciesProps" id="construct-resource-tagger.ApplyResourceTagPoliciesProps"></a>
+
+Configuration for {@link ConstructResourceTagPolicy.apply}.
+
+#### Initializer <a name="Initializer" id="construct-resource-tagger.ApplyResourceTagPoliciesProps.Initializer"></a>
+
+```typescript
+import { ApplyResourceTagPoliciesProps } from 'construct-resource-tagger'
+
+const applyResourceTagPoliciesProps: ApplyResourceTagPoliciesProps = { ... }
+```
+
+#### Properties <a name="Properties" id="Properties"></a>
+
+| **Name** | **Type** | **Description** |
+| --- | --- | --- |
+| <code><a href="#construct-resource-tagger.ApplyResourceTagPoliciesProps.property.policies">policies</a></code> | <code><a href="#construct-resource-tagger.ConstructResourceTagPolicy">ConstructResourceTagPolicy</a>[]</code> | Policies registered on each scope, in array order. |
+| <code><a href="#construct-resource-tagger.ApplyResourceTagPoliciesProps.property.scopes">scopes</a></code> | <code>constructs.IConstruct[]</code> | Scopes that receive every policy. |
+
+---
+
+##### `policies`<sup>Required</sup> <a name="policies" id="construct-resource-tagger.ApplyResourceTagPoliciesProps.property.policies"></a>
+
+```typescript
+public readonly policies: ConstructResourceTagPolicy[];
+```
+
+- *Type:* <a href="#construct-resource-tagger.ConstructResourceTagPolicy">ConstructResourceTagPolicy</a>[]
+
+Policies registered on each scope, in array order.
+
+A later policy runs its tag resolution later, so it can replace an equal-priority tag.
+Each policy checks its keys after resolution.
+Must contain at least one policy.
+
+---
+
+##### `scopes`<sup>Required</sup> <a name="scopes" id="construct-resource-tagger.ApplyResourceTagPoliciesProps.property.scopes"></a>
+
+```typescript
+public readonly scopes: IConstruct[];
+```
+
+- *Type:* constructs.IConstruct[]
+
+Scopes that receive every policy.
+
+Must contain at least one scope.
 
 ---
 
@@ -152,6 +204,113 @@ Cannot be combined with {@link pathFilter}.
 ---
 
 ##### `tagProps`<sup>Optional</sup> <a name="tagProps" id="construct-resource-tagger.ConstructResourceTaggerProps.property.tagProps"></a>
+
+```typescript
+public readonly tagProps: TagProps;
+```
+
+- *Type:* aws-cdk-lib.TagProps
+
+Options forwarded when a tag is applied, such as `priority`, `applyToLaunchedInstances`, `includeResourceTypes`, and `excludeResourceTypes`.
+
+> [TagProps](TagProps)
+
+---
+
+### ConstructResourceTagPolicyProps <a name="ConstructResourceTagPolicyProps" id="construct-resource-tagger.ConstructResourceTagPolicyProps"></a>
+
+Configuration for {@link ConstructResourceTagPolicy}.
+
+#### Initializer <a name="Initializer" id="construct-resource-tagger.ConstructResourceTagPolicyProps.Initializer"></a>
+
+```typescript
+import { ConstructResourceTagPolicyProps } from 'construct-resource-tagger'
+
+const constructResourceTagPolicyProps: ConstructResourceTagPolicyProps = { ... }
+```
+
+#### Properties <a name="Properties" id="Properties"></a>
+
+| **Name** | **Type** | **Description** |
+| --- | --- | --- |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps.property.resourceTypes">resourceTypes</a></code> | <code>string[]</code> | CloudFormation type names of target L1 resources (for example, `CfnBucket.CFN_RESOURCE_TYPE_NAME`). Must contain at least one entry. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps.property.tags">tags</a></code> | <code>{[ key: string ]: string} \| <a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a></code> | Tag key-value pairs applied to each matching resource, or a function that returns them for that resource. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps.property.onConflict">onConflict</a></code> | <code><a href="#construct-resource-tagger.TagConflict">TagConflict</a></code> | How to resolve a tag key that already exists after CDK expands tags. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps.property.pathFilter">pathFilter</a></code> | <code>string</code> | Optional construct path prefix matched at `/`-delimited segment boundaries. `"Prod"` matches `Stack/Prod` and `Stack/Prod/Bucket`, but not `Stack/NonProd`. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps.property.pathMatcher">pathMatcher</a></code> | <code><a href="#construct-resource-tagger.IPathMatcher">IPathMatcher</a></code> | Optional matcher that decides whether a construct is selected. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps.property.tagProps">tagProps</a></code> | <code>aws-cdk-lib.TagProps</code> | Options forwarded when a tag is applied, such as `priority`, `applyToLaunchedInstances`, `includeResourceTypes`, and `excludeResourceTypes`. |
+
+---
+
+##### `resourceTypes`<sup>Required</sup> <a name="resourceTypes" id="construct-resource-tagger.ConstructResourceTagPolicyProps.property.resourceTypes"></a>
+
+```typescript
+public readonly resourceTypes: string[];
+```
+
+- *Type:* string[]
+
+CloudFormation type names of target L1 resources (for example, `CfnBucket.CFN_RESOURCE_TYPE_NAME`). Must contain at least one entry.
+
+---
+
+##### `tags`<sup>Required</sup> <a name="tags" id="construct-resource-tagger.ConstructResourceTagPolicyProps.property.tags"></a>
+
+```typescript
+public readonly tags: {[ key: string ]: string} | ConstructResourceTagValues;
+```
+
+- *Type:* {[ key: string ]: string} | <a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a>
+
+Tag key-value pairs applied to each matching resource, or a function that returns them for that resource.
+
+The same keys are required after
+they are applied. A function may run again for the check.
+
+---
+
+##### `onConflict`<sup>Optional</sup> <a name="onConflict" id="construct-resource-tagger.ConstructResourceTagPolicyProps.property.onConflict"></a>
+
+```typescript
+public readonly onConflict: TagConflict;
+```
+
+- *Type:* <a href="#construct-resource-tagger.TagConflict">TagConflict</a>
+- *Default:* TagConflict.OVERWRITE
+
+How to resolve a tag key that already exists after CDK expands tags.
+
+---
+
+##### `pathFilter`<sup>Optional</sup> <a name="pathFilter" id="construct-resource-tagger.ConstructResourceTagPolicyProps.property.pathFilter"></a>
+
+```typescript
+public readonly pathFilter: string;
+```
+
+- *Type:* string
+
+Optional construct path prefix matched at `/`-delimited segment boundaries. `"Prod"` matches `Stack/Prod` and `Stack/Prod/Bucket`, but not `Stack/NonProd`.
+
+Cannot be combined with {@link pathMatcher}.
+
+---
+
+##### `pathMatcher`<sup>Optional</sup> <a name="pathMatcher" id="construct-resource-tagger.ConstructResourceTagPolicyProps.property.pathMatcher"></a>
+
+```typescript
+public readonly pathMatcher: IPathMatcher;
+```
+
+- *Type:* <a href="#construct-resource-tagger.IPathMatcher">IPathMatcher</a>
+
+Optional matcher that decides whether a construct is selected.
+
+Cannot be combined with {@link pathFilter}.
+
+---
+
+##### `tagProps`<sup>Optional</sup> <a name="tagProps" id="construct-resource-tagger.ConstructResourceTagPolicyProps.property.tagProps"></a>
 
 ```typescript
 public readonly tagProps: TagProps;
@@ -270,8 +429,10 @@ const constructResourceTagValues: ConstructResourceTagValues = { ... }
 
 CDK aspect that applies tags to L1 resources matching configured CloudFormation resource types.
 
+It does not check that those keys are present.
+
 Register with `Aspects.of(scope).add(new ConstructResourceTagger({ ... }))`.
-The aspect schedules conflict resolution after CDK expands tags and before
+The aspect schedules tag resolution after CDK expands tags and before
 read-only aspects. {@link ConstructResourceTagger.apply} registers several
 taggers on one or more scopes.
 
@@ -327,7 +488,7 @@ Construct visited during aspect traversal.
 
 | **Name** | **Description** |
 | --- | --- |
-| <code><a href="#construct-resource-tagger.ConstructResourceTagger.apply">apply</a></code> | Registers each tagger on every scope, preserving tagger order. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagger.apply">apply</a></code> | Registers each tagger on every scope at the tag-resolution priority for its index. |
 
 ---
 
@@ -339,7 +500,7 @@ import { ConstructResourceTagger } from 'construct-resource-tagger'
 ConstructResourceTagger.apply(props: ApplyResourceTaggersProps)
 ```
 
-Registers each tagger on every scope, preserving tagger order.
+Registers each tagger on every scope at the tag-resolution priority for its index.
 
 ###### `props`<sup>Required</sup> <a name="props" id="construct-resource-tagger.ConstructResourceTagger.apply.parameter.props"></a>
 
@@ -351,16 +512,78 @@ Scopes and the taggers to register on each of them.
 
 
 
+### ConstructResourceTagPolicy <a name="ConstructResourceTagPolicy" id="construct-resource-tagger.ConstructResourceTagPolicy"></a>
+
+One tag rule that applies tags and then checks those keys on the same resources.
+
+{@link ConstructResourceTagPolicy.apply} registers resolution before read-only
+aspects and the key check at CDK's read-only aspect priority. Registering the
+check first does not hide the tags this policy applies.
+
+#### Initializers <a name="Initializers" id="construct-resource-tagger.ConstructResourceTagPolicy.Initializer"></a>
+
+```typescript
+import { ConstructResourceTagPolicy } from 'construct-resource-tagger'
+
+new ConstructResourceTagPolicy(props: ConstructResourceTagPolicyProps)
+```
+
+| **Name** | **Type** | **Description** |
+| --- | --- | --- |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagPolicy.Initializer.parameter.props">props</a></code> | <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps">ConstructResourceTagPolicyProps</a></code> | - Resource types, tags, and optional path, conflict, and TagProps options. |
+
+---
+
+##### `props`<sup>Required</sup> <a name="props" id="construct-resource-tagger.ConstructResourceTagPolicy.Initializer.parameter.props"></a>
+
+- *Type:* <a href="#construct-resource-tagger.ConstructResourceTagPolicyProps">ConstructResourceTagPolicyProps</a>
+
+Resource types, tags, and optional path, conflict, and TagProps options.
+
+---
+
+
+#### Static Functions <a name="Static Functions" id="Static Functions"></a>
+
+| **Name** | **Description** |
+| --- | --- |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagPolicy.apply">apply</a></code> | Registers each policy on every scope. |
+
+---
+
+##### `apply` <a name="apply" id="construct-resource-tagger.ConstructResourceTagPolicy.apply"></a>
+
+```typescript
+import { ConstructResourceTagPolicy } from 'construct-resource-tagger'
+
+ConstructResourceTagPolicy.apply(props: ApplyResourceTagPoliciesProps)
+```
+
+Registers each policy on every scope.
+
+Tag resolution is registered before the key check, and a later policy's
+resolution runs later.
+
+###### `props`<sup>Required</sup> <a name="props" id="construct-resource-tagger.ConstructResourceTagPolicy.apply.parameter.props"></a>
+
+- *Type:* <a href="#construct-resource-tagger.ApplyResourceTagPoliciesProps">ApplyResourceTagPoliciesProps</a>
+
+Scopes and the policies to register on each of them.
+
+---
+
+
+
 ### ConstructResourceTagValidator <a name="ConstructResourceTagValidator" id="construct-resource-tagger.ConstructResourceTagValidator"></a>
 
 - *Implements:* aws-cdk-lib.IAspect
 
-CDK aspect that reports missing required tag keys on matching L1 resources.
+CDK aspect that reports missing required tag keys on matching L1 resources. It does not apply tags.
 
-Register with `Aspects.of(scope).add(new ConstructResourceTagValidator({ ... }))`
-after taggers when those taggers should satisfy the check. This aspect does
-not apply tags. A missing key, or tags that cannot be read, adds an error
-annotation and synthesis fails.
+Register with `Aspects.of(scope).add(new ConstructResourceTagValidator({ ... }))`.
+The check runs at CDK's read-only aspect priority, after tag resolution,
+including when this aspect is registered first. A missing key, or tags that
+cannot be read, adds an error annotation and synthesis fails.
 
 #### Initializers <a name="Initializers" id="construct-resource-tagger.ConstructResourceTagValidator.Initializer"></a>
 
@@ -388,7 +611,7 @@ Resource types, required tag keys, and optional path filters.
 
 | **Name** | **Description** |
 | --- | --- |
-| <code><a href="#construct-resource-tagger.ConstructResourceTagValidator.visit">visit</a></code> | Reports missing required tag keys when `node` is an L1 resource whose CloudFormation type matches a configured resource type and optionally matches `pathFilter` or `pathMatcher`. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagValidator.visit">visit</a></code> | Schedules the key check on the scope where this aspect was added. |
 
 ---
 
@@ -398,10 +621,9 @@ Resource types, required tag keys, and optional path filters.
 public visit(node: IConstruct): void
 ```
 
-Reports missing required tag keys when `node` is an L1 resource whose CloudFormation type matches a configured resource type and optionally matches `pathFilter` or `pathMatcher`.
+Schedules the key check on the scope where this aspect was added.
 
-Tags that cannot be read add an
-error annotation. Other constructs are left unchanged.
+The check runs after tag resolution.
 
 ###### `node`<sup>Required</sup> <a name="node" id="construct-resource-tagger.ConstructResourceTagValidator.visit.parameter.node"></a>
 

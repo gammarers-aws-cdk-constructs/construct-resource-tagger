@@ -1,5 +1,5 @@
 import { App, Aspects, Stack, TagManager } from 'aws-cdk-lib';
-import { Annotations as AssertionAnnotations, Template } from 'aws-cdk-lib/assertions';
+import { Annotations as AssertionAnnotations, Match, Template } from 'aws-cdk-lib/assertions';
 import { CfnVPC } from 'aws-cdk-lib/aws-ec2';
 import { CfnBucket } from 'aws-cdk-lib/aws-s3';
 import { CfnParameter } from 'aws-cdk-lib/aws-ssm';
@@ -167,7 +167,7 @@ describe('ConstructResourceTagValidator', () => {
     Template.fromStack(stack);
   });
 
-  test('should not see tags applied by a later tagger', () => {
+  test('should see tags applied by a tagger registered later', () => {
     const app = new App();
     const stack = new Stack(app, 'TestStack');
     Aspects.of(stack).add(validator(['env']));
@@ -181,10 +181,9 @@ describe('ConstructResourceTagValidator', () => {
       bucketName: 'construct-resource-tag-validator-before-tagger',
     });
 
-    AssertionAnnotations.fromStack(stack).hasError(
-      '/TestStack/Bucket',
-      'Missing required tag key "env".',
-    );
+    Template.fromStack(stack).hasResourceProperties('AWS::S3::Bucket', {
+      Tags: Match.arrayWith([Match.objectLike({ Key: 'env', Value: 'prod' })]),
+    });
   });
 
   test('should report an error when tags cannot be read', () => {
