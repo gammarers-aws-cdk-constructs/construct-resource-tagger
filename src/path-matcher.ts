@@ -1,12 +1,12 @@
-import { IConstruct } from 'constructs';
+import type { IConstruct } from 'constructs';
 import { matchesPathPrefix } from './path-matcher-predicates';
 
 /**
  * Decides whether a construct is selected based on its location in the
  * construct tree.
  *
- * {@link ConstructResourceTagger} applies tags to a selected construct.
- * {@link ConstructResourceTagValidator} checks required tag keys on a selected construct.
+ * {@link construct-resource-tagger.ConstructResourceTagger} applies tags to a selected construct.
+ * {@link construct-resource-tagger.ConstructResourceTagValidator} checks required tag keys on a selected construct.
  */
 export interface IPathMatcher {
   /**

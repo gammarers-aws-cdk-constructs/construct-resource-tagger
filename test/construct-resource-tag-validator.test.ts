@@ -1,7 +1,8 @@
 import { App, Aspects, Stack, TagManager } from 'aws-cdk-lib';
-import { Annotations as AssertionAnnotations, Template } from 'aws-cdk-lib/assertions';
+import { Annotations as AssertionAnnotations, Match, Template } from 'aws-cdk-lib/assertions';
 import { CfnVPC } from 'aws-cdk-lib/aws-ec2';
 import { CfnBucket } from 'aws-cdk-lib/aws-s3';
+import { CfnParameter } from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
 import {
   ConstructResourceTagger,
@@ -42,7 +43,6 @@ describe('ConstructResourceTagValidator', () => {
     const stack = new Stack(app, 'TestStack');
     Aspects.of(stack).add(validator(['env', 'team']));
     new CfnBucket(stack, 'Bucket', {
-      bucketName: 'construct-resource-tag-validator-present',
       tags: [
         { key: 'env', value: 'prod' },
         { key: 'team', value: 'platform' },
@@ -61,9 +61,7 @@ describe('ConstructResourceTagValidator', () => {
   test('should report each missing required tag key', () => {
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tag-validator-missing',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       validator(['env', 'team']),
     );
@@ -76,7 +74,6 @@ describe('ConstructResourceTagValidator', () => {
     const annotations = annotationsFor(
       (stack) => {
         new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tag-validator-partial',
           tags: [{ key: 'env', value: 'staging' }],
         });
       },
@@ -91,9 +88,7 @@ describe('ConstructResourceTagValidator', () => {
     const annotations = annotationsFor(
       (stack) => {
         new CfnVPC(stack, 'Vpc', { cidrBlock: '10.0.0.0/16' });
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tag-validator-other-type',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       validator(['env']),
     );
@@ -105,13 +100,9 @@ describe('ConstructResourceTagValidator', () => {
   test('should report only resources whose construct path matches pathFilter', () => {
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Outside', {
-          bucketName: 'construct-resource-tag-validator-outside',
-        });
+        new CfnBucket(stack, 'Outside');
         const nested = new Construct(stack, 'Filtered');
-        new CfnBucket(nested, 'Inside', {
-          bucketName: 'construct-resource-tag-validator-inside',
-        });
+        new CfnBucket(nested, 'Inside');
       },
       validator(['env'], { pathFilter: 'Filtered' }),
     );
@@ -159,14 +150,12 @@ describe('ConstructResourceTagValidator', () => {
       }),
     );
     Aspects.of(stack).add(validator(['env', 'team']));
-    new CfnBucket(stack, 'Bucket', {
-      bucketName: 'construct-resource-tag-validator-after-tagger',
-    });
+    new CfnBucket(stack, 'Bucket');
 
     Template.fromStack(stack);
   });
 
-  test('should not see tags applied by a later tagger', () => {
+  test('should see tags applied by a tagger registered later', () => {
     const app = new App();
     const stack = new Stack(app, 'TestStack');
     Aspects.of(stack).add(validator(['env']));
@@ -176,14 +165,11 @@ describe('ConstructResourceTagValidator', () => {
         tags: { env: 'prod' },
       }),
     );
-    new CfnBucket(stack, 'Bucket', {
-      bucketName: 'construct-resource-tag-validator-before-tagger',
-    });
+    new CfnBucket(stack, 'Bucket');
 
-    AssertionAnnotations.fromStack(stack).hasError(
-      '/TestStack/Bucket',
-      'Missing required tag key "env".',
-    );
+    Template.fromStack(stack).hasResourceProperties('AWS::S3::Bucket', {
+      Tags: Match.arrayWith([Match.objectLike({ Key: 'env', Value: 'prod' })]),
+    });
   });
 
   test('should report an error when tags cannot be read', () => {
@@ -191,9 +177,7 @@ describe('ConstructResourceTagValidator', () => {
 
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tag-validator-unreadable',
-        });
+        new CfnBucket(stack, 'Bucket');
       },
       validator(['env']),
     );
@@ -216,9 +200,7 @@ describe('ConstructResourceTagValidator', () => {
       expect(() =>
         annotationsFor(
           (stack) => {
-            new CfnBucket(stack, 'Bucket', {
-              bucketName: 'construct-resource-tag-validator-unexpected-read',
-            });
+            new CfnBucket(stack, 'Bucket');
           },
           validator(['env']),
         ),
@@ -233,9 +215,7 @@ describe('ConstructResourceTagValidator', () => {
 
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tag-validator-non-array',
-        });
+        new CfnBucket(stack, 'Bucket');
         tagManagerOfSpy.mockReturnValue(asTagManager({
           renderTags: () => ({ Key: 'env', Value: 'manual' }),
         }));
@@ -252,14 +232,12 @@ describe('ConstructResourceTagValidator', () => {
     annotations.hasNoError('/TestStack/Bucket', 'Missing required tag key "env".');
   });
 
-  test('should report missing keys when rendered tag entries are unrecognized', () => {
+  test('should report an error when rendered tag entries have no tag values', () => {
     const tagManagerOfSpy = jest.spyOn(TagManager, 'of');
 
     const annotations = annotationsFor(
       (stack) => {
-        new CfnBucket(stack, 'Bucket', {
-          bucketName: 'construct-resource-tag-validator-unrecognized',
-        });
+        new CfnBucket(stack, 'Bucket');
         tagManagerOfSpy.mockReturnValue(asTagManager({
           renderTags: () => [null, 'invalid', { other: 'value' }],
         }));
@@ -269,10 +247,32 @@ describe('ConstructResourceTagValidator', () => {
 
     tagManagerOfSpy.mockRestore();
 
-    annotations.hasError('/TestStack/Bucket', 'Missing required tag key "env".');
-    annotations.hasNoError(
+    annotations.hasError(
       '/TestStack/Bucket',
       'Cannot read tags to verify required tag keys.',
     );
+    annotations.hasNoError('/TestStack/Bucket', 'Missing required tag key "env".');
+  });
+
+  test('should see required tag keys on a resource that renders tags as a map', () => {
+    const app = new App();
+    const stack = new Stack(app, 'TestStack');
+    Aspects.of(stack).add(new ConstructResourceTagValidator({
+      resourceTypes: [CfnParameter.CFN_RESOURCE_TYPE_NAME],
+      requiredTagKeys: ['env', 'team'],
+    }));
+    new CfnParameter(stack, 'Param', {
+      type: 'String',
+      value: 'construct-resource-tag-validator-map',
+      tags: { env: 'prod' },
+    });
+
+    const annotations = AssertionAnnotations.fromStack(stack);
+    annotations.hasNoError('/TestStack/Param', 'Missing required tag key "env".');
+    annotations.hasNoError(
+      '/TestStack/Param',
+      'Cannot read tags to verify required tag keys.',
+    );
+    annotations.hasError('/TestStack/Param', 'Missing required tag key "team".');
   });
 });

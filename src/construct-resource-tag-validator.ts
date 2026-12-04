@@ -1,7 +1,9 @@
-import { Annotations, CfnResource, IAspect } from 'aws-cdk-lib';
-import { IConstruct } from 'constructs';
-import { ConstructResourceTaggerUnreadableTagsError, readExistingTagKeys } from './existing-tag-keys';
-import { IPathMatcher, PathMatcher } from './path-matcher';
+import { Aspects, type IAspect } from 'aws-cdk-lib';
+import type { IConstruct } from 'constructs';
+import { CheckResourceTagKeys } from './check-resource-tag-keys';
+import type { IPathMatcher, PathMatcher } from './path-matcher';
+import { validateAspectPriority } from './tag-aspect-priority';
+import { createTagTarget } from './tag-target';
 
 /** Configuration for {@link ConstructResourceTagValidator}. */
 export interface ConstructResourceTagValidatorProps {
@@ -23,7 +25,7 @@ export interface ConstructResourceTagValidatorProps {
    *
    * Cannot be combined with {@link pathMatcher}.
    *
-   * @see PathMatcher.prefix
+   * {@link PathMatcher.prefix}
    */
   readonly pathFilter?: string;
   /**
@@ -38,16 +40,16 @@ export interface ConstructResourceTagValidatorProps {
 
 /**
  * CDK aspect that reports missing required tag keys on matching L1 resources.
+ * It does not apply tags.
  *
- * Register with `Aspects.of(scope).add(new ConstructResourceTagValidator({ ... }))`
- * after taggers when those taggers should satisfy the check. This aspect does
- * not apply tags. A missing key, or tags that cannot be read, adds an error
- * annotation and synthesis fails.
+ * Register with `Aspects.of(scope).add(new ConstructResourceTagValidator({ ... }))`.
+ * The check runs at CDK's read-only aspect priority, after tag resolution,
+ * including when this aspect is registered first. A missing key, or tags that
+ * cannot be read, adds an error annotation and synthesis fails.
  */
 export class ConstructResourceTagValidator implements IAspect {
-  private readonly resourceTypes: ReadonlySet<string>;
   private readonly requiredTagKeys: readonly string[];
-  private readonly pathMatcher?: IPathMatcher;
+  private readonly checker: CheckResourceTagKeys;
 
   /**
    * Creates a tag validator aspect from the given configuration.
@@ -64,54 +66,24 @@ export class ConstructResourceTagValidator implements IAspect {
     if (props.requiredTagKeys.length === 0) {
       throw new Error('requiredTagKeys must contain at least one tag key.');
     }
-    if (props.pathFilter && props.pathMatcher !== undefined) {
-      throw new Error('Specify only one of pathFilter or pathMatcher.');
-    }
 
-    this.resourceTypes = new Set(props.resourceTypes);
     this.requiredTagKeys = [...props.requiredTagKeys];
-    let pathMatcher = props.pathMatcher;
-    if (props.pathFilter) {
-      pathMatcher = PathMatcher.prefix(props.pathFilter);
-    }
-    this.pathMatcher = pathMatcher;
+    this.checker = new CheckResourceTagKeys(createTagTarget(props), () => this.requiredTagKeys);
   }
 
   /**
-   * Reports missing required tag keys when `node` is an L1 resource whose
-   * CloudFormation type matches a configured resource type and optionally
-   * matches `pathFilter` or `pathMatcher`. Tags that cannot be read add an
-   * error annotation. Other constructs are left unchanged.
+   * Schedules the key check on the scope where this aspect was added.
+   * The check runs after tag resolution.
    *
    * @param node - Construct visited during aspect traversal.
    */
-  visit(node: IConstruct): void {
-    if (!CfnResource.isCfnResource(node)) {
-      return;
-    }
-    if (!this.resourceTypes.has(node.cfnResourceType)) {
-      return;
-    }
-    if (this.pathMatcher && !this.pathMatcher.matches(node)) {
+  public visit(node: IConstruct): void {
+    const aspects = Aspects.of(node);
+    const index = aspects.applied.findIndex((application) => application.aspect === this);
+    if (index < 0) {
       return;
     }
 
-    let keys: ReadonlySet<string>;
-    try {
-      keys = readExistingTagKeys(node);
-    } catch (error) {
-      if (!(error instanceof ConstructResourceTaggerUnreadableTagsError)) {
-        throw error;
-      }
-      Annotations.of(node).addError('Cannot read tags to verify required tag keys.');
-      return;
-    }
-
-    for (const key of this.requiredTagKeys) {
-      if (keys.has(key)) {
-        continue;
-      }
-      Annotations.of(node).addError(`Missing required tag key "${key}".`);
-    }
+    aspects.add(this.checker, { priority: validateAspectPriority(index) });
   }
 }
