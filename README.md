@@ -321,7 +321,7 @@ Aspects.of(stack).add(
 | `scopes` | `IConstruct[]` | Yes | Scopes that receive every tagger. Must contain at least one scope. |
 | `taggers` | `ConstructResourceTagger[]` | Yes | Aspects registered on each scope, in array order, at the tag-resolution priority for each index. With the default conflict mode, a later tagger overwrites the same key when tag priorities are equal. Must contain at least one tagger. |
 
-`ConstructResourceTagPolicy` accepts the same `resourceTypes`, `tags`, `pathFilter`, `pathMatcher`, `onConflict`, and `tagProps` values as `ConstructResourceTagger`. The keys it applies are the keys it checks.
+`ConstructResourceTagPolicy` accepts the same `resourceTypes`, `tags`, `pathFilter`, `pathMatcher`, `onConflict`, and `tagProps` values as `ConstructResourceTagger`. The keys it applies are the keys it checks. A function passed as `tags` may run again for that check.
 
 `ConstructResourceTagPolicy.apply` accepts the following options.
 
