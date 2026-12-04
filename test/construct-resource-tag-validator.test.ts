@@ -2,6 +2,7 @@ import { App, Aspects, Stack, TagManager } from 'aws-cdk-lib';
 import { Annotations as AssertionAnnotations, Template } from 'aws-cdk-lib/assertions';
 import { CfnVPC } from 'aws-cdk-lib/aws-ec2';
 import { CfnBucket } from 'aws-cdk-lib/aws-s3';
+import { CfnParameter } from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
 import {
   ConstructResourceTagger,
@@ -252,7 +253,7 @@ describe('ConstructResourceTagValidator', () => {
     annotations.hasNoError('/TestStack/Bucket', 'Missing required tag key "env".');
   });
 
-  test('should report missing keys when rendered tag entries are unrecognized', () => {
+  test('should report an error when rendered tag entries have no tag values', () => {
     const tagManagerOfSpy = jest.spyOn(TagManager, 'of');
 
     const annotations = annotationsFor(
@@ -269,10 +270,32 @@ describe('ConstructResourceTagValidator', () => {
 
     tagManagerOfSpy.mockRestore();
 
-    annotations.hasError('/TestStack/Bucket', 'Missing required tag key "env".');
-    annotations.hasNoError(
+    annotations.hasError(
       '/TestStack/Bucket',
       'Cannot read tags to verify required tag keys.',
     );
+    annotations.hasNoError('/TestStack/Bucket', 'Missing required tag key "env".');
+  });
+
+  test('should see required tag keys on a resource that renders tags as a map', () => {
+    const app = new App();
+    const stack = new Stack(app, 'TestStack');
+    Aspects.of(stack).add(new ConstructResourceTagValidator({
+      resourceTypes: [CfnParameter.CFN_RESOURCE_TYPE_NAME],
+      requiredTagKeys: ['env', 'team'],
+    }));
+    new CfnParameter(stack, 'Param', {
+      type: 'String',
+      value: 'construct-resource-tag-validator-map',
+      tags: { env: 'prod' },
+    });
+
+    const annotations = AssertionAnnotations.fromStack(stack);
+    annotations.hasNoError('/TestStack/Param', 'Missing required tag key "env".');
+    annotations.hasNoError(
+      '/TestStack/Param',
+      'Cannot read tags to verify required tag keys.',
+    );
+    annotations.hasError('/TestStack/Param', 'Missing required tag key "team".');
   });
 });

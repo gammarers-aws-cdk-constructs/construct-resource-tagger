@@ -48,7 +48,7 @@ public readonly taggers: ConstructResourceTagger[];
 
 Aspects registered on each scope, in array order.
 
-A later tagger overwrites the same tag key when priorities are equal.
+With the default conflict mode, a later tagger overwrites the same tag key when priorities are equal.
 Must contain at least one tagger.
 
 ---
@@ -70,11 +70,11 @@ const constructResourceTaggerProps: ConstructResourceTaggerProps = { ... }
 | **Name** | **Type** | **Description** |
 | --- | --- | --- |
 | <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.resourceTypes">resourceTypes</a></code> | <code>string[]</code> | CloudFormation type names of target L1 resources (for example, `CfnBucket.CFN_RESOURCE_TYPE_NAME`). Must contain at least one entry. |
-| <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.tags">tags</a></code> | <code><a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a> \| {[ key: string ]: string}</code> | Tag key-value pairs applied to each matching resource, or a function that returns them for that resource. |
-| <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.overwrite">overwrite</a></code> | <code>boolean</code> | When `false`, tag keys that already exist on a resource are left unchanged and only missing keys are added. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.tags">tags</a></code> | <code>{[ key: string ]: string} \| <a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a></code> | Tag key-value pairs applied to each matching resource, or a function that returns them for that resource. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.onConflict">onConflict</a></code> | <code><a href="#construct-resource-tagger.TagConflict">TagConflict</a></code> | How to resolve a tag key that already exists after CDK expands tags. |
 | <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.pathFilter">pathFilter</a></code> | <code>string</code> | Optional construct path prefix matched at `/`-delimited segment boundaries. `"Prod"` matches `Stack/Prod` and `Stack/Prod/Bucket`, but not `Stack/NonProd`. |
 | <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.pathMatcher">pathMatcher</a></code> | <code><a href="#construct-resource-tagger.IPathMatcher">IPathMatcher</a></code> | Optional matcher that decides whether a construct should be tagged. |
-| <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.tagProps">tagProps</a></code> | <code>aws-cdk-lib.TagProps</code> | Options forwarded to {@link Tags.add} for each applied tag, such as `priority` and `applyToLaunchedInstances`. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.tagProps">tagProps</a></code> | <code>aws-cdk-lib.TagProps</code> | Options forwarded when a tag is applied, such as `priority`, `applyToLaunchedInstances`, `includeResourceTypes`, and `excludeResourceTypes`. |
 
 ---
 
@@ -93,10 +93,10 @@ CloudFormation type names of target L1 resources (for example, `CfnBucket.CFN_RE
 ##### `tags`<sup>Required</sup> <a name="tags" id="construct-resource-tagger.ConstructResourceTaggerProps.property.tags"></a>
 
 ```typescript
-public readonly tags: ConstructResourceTagValues | {[ key: string ]: string};
+public readonly tags: {[ key: string ]: string} | ConstructResourceTagValues;
 ```
 
-- *Type:* <a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a> | {[ key: string ]: string}
+- *Type:* {[ key: string ]: string} | <a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a>
 
 Tag key-value pairs applied to each matching resource, or a function that returns them for that resource.
 
@@ -105,16 +105,16 @@ resource that passes the resource type and path filters.
 
 ---
 
-##### `overwrite`<sup>Optional</sup> <a name="overwrite" id="construct-resource-tagger.ConstructResourceTaggerProps.property.overwrite"></a>
+##### `onConflict`<sup>Optional</sup> <a name="onConflict" id="construct-resource-tagger.ConstructResourceTaggerProps.property.onConflict"></a>
 
 ```typescript
-public readonly overwrite: boolean;
+public readonly onConflict: TagConflict;
 ```
 
-- *Type:* boolean
-- *Default:* true
+- *Type:* <a href="#construct-resource-tagger.TagConflict">TagConflict</a>
+- *Default:* TagConflict.OVERWRITE
 
-When `false`, tag keys that already exist on a resource are left unchanged and only missing keys are added.
+How to resolve a tag key that already exists after CDK expands tags.
 
 ---
 
@@ -159,7 +159,7 @@ public readonly tagProps: TagProps;
 
 - *Type:* aws-cdk-lib.TagProps
 
-Options forwarded to {@link Tags.add} for each applied tag, such as `priority` and `applyToLaunchedInstances`.
+Options forwarded when a tag is applied, such as `priority`, `applyToLaunchedInstances`, `includeResourceTypes`, and `excludeResourceTypes`.
 
 > [TagProps](TagProps)
 
@@ -270,9 +270,10 @@ const constructResourceTagValues: ConstructResourceTagValues = { ... }
 
 CDK aspect that applies tags to L1 resources matching configured CloudFormation resource types.
 
-Register with `Aspects.of(scope).add(new ConstructResourceTagger({ ... }))`
-to tag matching {@link CfnResource} instances during synthesis.
-{@link ConstructResourceTagger.apply} registers several taggers on one or more scopes.
+Register with `Aspects.of(scope).add(new ConstructResourceTagger({ ... }))`.
+The aspect schedules conflict resolution after CDK expands tags and before
+read-only aspects. {@link ConstructResourceTagger.apply} registers several
+taggers on one or more scopes.
 
 #### Initializers <a name="Initializers" id="construct-resource-tagger.ConstructResourceTagger.Initializer"></a>
 
@@ -284,7 +285,7 @@ new ConstructResourceTagger(props: ConstructResourceTaggerProps)
 
 | **Name** | **Type** | **Description** |
 | --- | --- | --- |
-| <code><a href="#construct-resource-tagger.ConstructResourceTagger.Initializer.parameter.props">props</a></code> | <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps">ConstructResourceTaggerProps</a></code> | - Resource types, tags, and optional filtering / TagProps options. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagger.Initializer.parameter.props">props</a></code> | <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps">ConstructResourceTaggerProps</a></code> | - Resource types, tags, and optional filtering / conflict / TagProps options. |
 
 ---
 
@@ -292,7 +293,7 @@ new ConstructResourceTagger(props: ConstructResourceTaggerProps)
 
 - *Type:* <a href="#construct-resource-tagger.ConstructResourceTaggerProps">ConstructResourceTaggerProps</a>
 
-Resource types, tags, and optional filtering / TagProps options.
+Resource types, tags, and optional filtering / conflict / TagProps options.
 
 ---
 
@@ -300,7 +301,7 @@ Resource types, tags, and optional filtering / TagProps options.
 
 | **Name** | **Description** |
 | --- | --- |
-| <code><a href="#construct-resource-tagger.ConstructResourceTagger.visit">visit</a></code> | Applies configured tags when `node` is an L1 resource whose CloudFormation type matches a configured resource type and optionally matches `pathFilter` or `pathMatcher`. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagger.visit">visit</a></code> | Schedules tag resolution on the scope where this aspect was added. |
 
 ---
 
@@ -310,11 +311,9 @@ Resource types, tags, and optional filtering / TagProps options.
 public visit(node: IConstruct): void
 ```
 
-Applies configured tags when `node` is an L1 resource whose CloudFormation type matches a configured resource type and optionally matches `pathFilter` or `pathMatcher`.
+Schedules tag resolution on the scope where this aspect was added.
 
-When `tags` is a function, it is called for that
-resource. Respects `overwrite` and forwards `tagProps` to
-{@link Tags.add}.
+Resolution runs after CDK tag aspects, so parent `Tags.of` values are visible.
 
 ###### `node`<sup>Required</sup> <a name="node" id="construct-resource-tagger.ConstructResourceTagger.visit.parameter.node"></a>
 
@@ -530,4 +529,46 @@ Construct visited during aspect traversal.
 
 ---
 
+
+## Enums <a name="Enums" id="Enums"></a>
+
+### TagConflict <a name="TagConflict" id="construct-resource-tagger.TagConflict"></a>
+
+What to do when a matching resource already has one of the configured tag keys.
+
+The decision runs after CDK has expanded `Tags.of` onto the resource.
+
+#### Members <a name="Members" id="Members"></a>
+
+| **Name** | **Description** |
+| --- | --- |
+| <code><a href="#construct-resource-tagger.TagConflict.KEEP">KEEP</a></code> | Leave the existing tag unless this aspect's priority is strictly higher. |
+| <code><a href="#construct-resource-tagger.TagConflict.OVERWRITE">OVERWRITE</a></code> | Apply this aspect's value when its priority is greater than or equal to the existing tag. |
+| <code><a href="#construct-resource-tagger.TagConflict.ERROR">ERROR</a></code> | Fail synthesis when a comparable existing value differs. |
+
+---
+
+##### `KEEP` <a name="KEEP" id="construct-resource-tagger.TagConflict.KEEP"></a>
+
+Leave the existing tag unless this aspect's priority is strictly higher.
+
+A missing key is added.
+
+---
+
+
+##### `OVERWRITE` <a name="OVERWRITE" id="construct-resource-tagger.TagConflict.OVERWRITE"></a>
+
+Apply this aspect's value when its priority is greater than or equal to the existing tag.
+
+---
+
+
+##### `ERROR` <a name="ERROR" id="construct-resource-tagger.TagConflict.ERROR"></a>
+
+Fail synthesis when a comparable existing value differs.
+
+A missing key is added. An unresolved existing value fails synthesis.
+
+---
 

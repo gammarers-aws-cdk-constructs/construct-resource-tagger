@@ -1,6 +1,6 @@
-import { Aspects, CfnResource, IAspect, TagProps, Tags } from 'aws-cdk-lib';
+import { Annotations, AspectPriority, Aspects, CfnResource, IAspect, TagManager, type TagProps } from 'aws-cdk-lib';
 import { IConstruct } from 'constructs';
-import { ConstructResourceTaggerUnreadableTagsError, readExistingTagKeys } from './existing-tag-keys';
+import { ConstructResourceTaggerUnreadableTagsError, readAppliedTags, type AppliedTag } from './existing-tag-keys';
 import { IPathMatcher, PathMatcher } from './path-matcher';
 
 /**
@@ -15,6 +15,27 @@ export interface ConstructResourceTagValues {
   (node: IConstruct): Record<string, string>;
 }
 
+/**
+ * What to do when a matching resource already has one of the configured tag keys.
+ * The decision runs after CDK has expanded `Tags.of` onto the resource.
+ */
+export enum TagConflict {
+  /**
+   * Leave the existing tag unless this aspect's priority is strictly higher.
+   * A missing key is added.
+   */
+  KEEP = 'keep',
+  /**
+   * Apply this aspect's value when its priority is greater than or equal to the existing tag.
+   */
+  OVERWRITE = 'overwrite',
+  /**
+   * Fail synthesis when a comparable existing value differs.
+   * A missing key is added. An unresolved existing value fails synthesis.
+   */
+  ERROR = 'error',
+}
+
 /** Configuration for {@link ConstructResourceTagger.apply}. */
 export interface ApplyResourceTaggersProps {
   /**
@@ -24,7 +45,7 @@ export interface ApplyResourceTaggersProps {
   readonly scopes: IConstruct[];
   /**
    * Aspects registered on each scope, in array order.
-   * A later tagger overwrites the same tag key when priorities are equal.
+   * With the default conflict mode, a later tagger overwrites the same tag key when priorities are equal.
    * Must contain at least one tagger.
    */
   readonly taggers: ConstructResourceTagger[];
@@ -63,20 +84,34 @@ export interface ConstructResourceTaggerProps {
    */
   readonly pathMatcher?: IPathMatcher;
   /**
-   * When `false`, tag keys that already exist on a resource are left unchanged
-   * and only missing keys are added.
+   * How to resolve a tag key that already exists after CDK expands tags.
    *
-   * @default true
+   * @default TagConflict.OVERWRITE
    */
-  readonly overwrite?: boolean;
+  readonly onConflict?: TagConflict;
   /**
-   * Options forwarded to {@link Tags.add} for each applied tag,
-   * such as `priority` and `applyToLaunchedInstances`.
+   * Options forwarded when a tag is applied, such as `priority`,
+   * `applyToLaunchedInstances`, `includeResourceTypes`, and `excludeResourceTypes`.
    *
    * @see TagProps
    */
   readonly tagProps?: TagProps;
 }
+
+/**
+ * Priority used when `tagProps.priority` is omitted.
+ * Matches the default priority of `Tags.of(scope).add`.
+ */
+const defaultTagPriority = 100;
+
+/**
+ * First aspect priority for conflict resolution.
+ * CDK tag aspects run at 200 or 500. Read-only aspects run at 1000.
+ * 600 is after those tags are on the resource and before read-only checks.
+ */
+const tagConflictPriorityBase = 600;
+
+const knownTagConflicts: readonly string[] = Object.values(TagConflict);
 
 /**
  * Returns the tag map for `node`, invoking a callback when `tags` is a function.
@@ -96,12 +131,154 @@ const resolveTags = (
 };
 
 /**
+ * Applies one policy tag with `setTag`.
+ * A later `Tags.of` aspect cannot be registered from this priority: aspect
+ * stabilization rejects an earlier-priority aspect after this one has run.
+ * `setTag` writes the tag onto the manager immediately, using the same
+ * priority rule as CDK (`priority` greater than or equal to the stored one wins).
+ */
+const applyTag = (
+  tagManager: TagManager,
+  key: string,
+  value: string,
+  priority: number,
+  applyToLaunchedInstances: boolean,
+): void => {
+  tagManager.setTag(key, value, priority, applyToLaunchedInstances);
+};
+
+/**
+ * Decides keep / error for one key after tags have been expanded.
+ * `overwrite` does not use this path.
+ */
+const resolveKeptTag = (
+  node: IConstruct,
+  tagManager: TagManager,
+  onConflict: TagConflict,
+  key: string,
+  value: string,
+  existing: AppliedTag | undefined,
+  policyPriority: number,
+  applyToLaunchedInstances: boolean,
+): void => {
+  if (existing === undefined) {
+    applyTag(tagManager, key, value, policyPriority, applyToLaunchedInstances);
+    return;
+  }
+  if (existing.value === undefined) {
+    if (onConflict === TagConflict.ERROR) {
+      Annotations.of(node).addError(`Cannot compare tag "${key}" because its value is unresolved.`);
+    }
+    return;
+  }
+  if (onConflict === TagConflict.ERROR) {
+    if (existing.value !== value) {
+      Annotations.of(node).addError(`Tag "${key}" differs from the policy value.`);
+    }
+    return;
+  }
+  if (policyPriority > existing.priority) {
+    applyTag(tagManager, key, value, policyPriority, applyToLaunchedInstances);
+  }
+};
+
+/**
+ * CDK aspect that resolves configured tags after tag expansion.
+ */
+class ResolveConstructResourceTags implements IAspect {
+  public constructor(
+    private readonly resourceTypes: ReadonlySet<string>,
+    private readonly tags: Record<string, string> | ConstructResourceTagValues,
+    private readonly pathMatcher: IPathMatcher | undefined,
+    private readonly onConflict: TagConflict,
+    private readonly tagProps: TagProps | undefined,
+  ) {}
+
+  /**
+   * Applies tags when `node` matches the configured resource types and path.
+   *
+   * @param node - Construct visited during aspect traversal.
+   */
+  public visit(node: IConstruct): void {
+    if (!CfnResource.isCfnResource(node)) {
+      return;
+    }
+    if (!this.resourceTypes.has(node.cfnResourceType)) {
+      return;
+    }
+    if (this.pathMatcher && !this.pathMatcher.matches(node)) {
+      return;
+    }
+
+    const tagManager = TagManager.of(node);
+    if (!tagManager) {
+      this.reportUnreadable(node);
+      return;
+    }
+    if (!tagManager.applyTagAspectHere(
+      this.tagProps?.includeResourceTypes,
+      this.tagProps?.excludeResourceTypes,
+    )) {
+      return;
+    }
+
+    const tags = resolveTags(this.tags, node);
+    const policyPriority = this.tagProps?.priority ?? defaultTagPriority;
+    const applyToLaunchedInstances = this.tagProps?.applyToLaunchedInstances !== false;
+    if (this.onConflict === TagConflict.OVERWRITE) {
+      for (const [key, value] of Object.entries(tags)) {
+        applyTag(tagManager, key, value, policyPriority, applyToLaunchedInstances);
+      }
+      return;
+    }
+
+    let applied: ReadonlyMap<string, AppliedTag>;
+    try {
+      applied = readAppliedTags(node);
+    } catch (error) {
+      if (!(error instanceof ConstructResourceTaggerUnreadableTagsError)) {
+        throw error;
+      }
+      this.reportUnreadable(node);
+      return;
+    }
+
+    for (const [key, value] of Object.entries(tags)) {
+      resolveKeptTag(
+        node,
+        tagManager,
+        this.onConflict,
+        key,
+        value,
+        applied.get(key),
+        policyPriority,
+        applyToLaunchedInstances,
+      );
+    }
+  }
+
+  /**
+   * `keep` and `error` need the current tags. A missing tag manager is a synthesis error.
+   * `overwrite` has nothing to write when the resource cannot store tags.
+   *
+   * @param node - Matching L1 resource whose tags cannot be read.
+   */
+  private reportUnreadable(node: IConstruct): void {
+    if (this.onConflict === TagConflict.OVERWRITE) {
+      return;
+    }
+    Annotations.of(node).addError('Cannot read tags to resolve tag conflicts.');
+  }
+}
+
+/**
  * CDK aspect that applies tags to L1 resources matching configured
  * CloudFormation resource types.
  *
- * Register with `Aspects.of(scope).add(new ConstructResourceTagger({ ... }))`
- * to tag matching {@link CfnResource} instances during synthesis.
- * {@link ConstructResourceTagger.apply} registers several taggers on one or more scopes.
+ * Register with `Aspects.of(scope).add(new ConstructResourceTagger({ ... }))`.
+ * The aspect schedules conflict resolution after CDK expands tags and before
+ * read-only aspects. {@link ConstructResourceTagger.apply} registers several
+ * taggers on one or more scopes.
  */
 export class ConstructResourceTagger implements IAspect {
   /**
@@ -130,15 +307,17 @@ export class ConstructResourceTagger implements IAspect {
   private readonly resourceTypes: ReadonlySet<string>;
   private readonly tags: Record<string, string> | ConstructResourceTagValues;
   private readonly pathMatcher?: IPathMatcher;
-  private readonly overwrite: boolean;
+  private readonly onConflict: TagConflict;
   private readonly tagProps?: TagProps;
+  private readonly resolver: IAspect;
 
   /**
    * Creates a tagger aspect from the given configuration.
    *
-   * @param props - Resource types, tags, and optional filtering / TagProps options.
+   * @param props - Resource types, tags, and optional filtering / conflict / TagProps options.
    * @throws If `resourceTypes` is empty.
    * @throws If both `pathFilter` and `pathMatcher` are set.
+   * @throws If `onConflict` is not a {@link TagConflict} value.
    */
   constructor(props: ConstructResourceTaggerProps) {
     if (props.resourceTypes.length === 0) {
@@ -147,6 +326,11 @@ export class ConstructResourceTagger implements IAspect {
     if (props.pathFilter && props.pathMatcher !== undefined) {
       throw new Error('Specify only one of pathFilter or pathMatcher.');
     }
+    const onConflict = props.onConflict ?? TagConflict.OVERWRITE;
+    if (!knownTagConflicts.includes(onConflict)) {
+      throw new Error('onConflict must be keep, overwrite, or error.');
+    }
+
     this.resourceTypes = new Set(props.resourceTypes);
     this.tags = props.tags;
     let pathMatcher = props.pathMatcher;
@@ -154,49 +338,35 @@ export class ConstructResourceTagger implements IAspect {
       pathMatcher = PathMatcher.prefix(props.pathFilter);
     }
     this.pathMatcher = pathMatcher;
-    this.overwrite = props.overwrite ?? true;
+    this.onConflict = onConflict;
     this.tagProps = props.tagProps;
+    this.resolver = new ResolveConstructResourceTags(
+      this.resourceTypes,
+      this.tags,
+      this.pathMatcher,
+      this.onConflict,
+      this.tagProps,
+    );
   }
 
   /**
-   * Applies configured tags when `node` is an L1 resource whose CloudFormation
-   * type matches a configured resource type and optionally matches `pathFilter`
-   * or `pathMatcher`. When `tags` is a function, it is called for that
-   * resource. Respects `overwrite` and forwards `tagProps` to
-   * {@link Tags.add}.
+   * Schedules tag resolution on the scope where this aspect was added.
+   * Resolution runs after CDK tag aspects, so parent `Tags.of` values are visible.
    *
    * @param node - Construct visited during aspect traversal.
+   * @throws If the scheduled priority would reach read-only aspects.
    */
-  visit(node: IConstruct): void {
-    if (!CfnResource.isCfnResource(node)) {
-      return;
-    }
-    if (!this.resourceTypes.has(node.cfnResourceType)) {
-      return;
-    }
-    if (this.pathMatcher && !this.pathMatcher.matches(node)) {
+  public visit(node: IConstruct): void {
+    const aspects = Aspects.of(node);
+    const index = aspects.applied.findIndex((application) => application.aspect === this);
+    if (index < 0) {
       return;
     }
 
-    const tags = resolveTags(this.tags, node);
-    let existingTagKeys: ReadonlySet<string> | undefined;
-    if (!this.overwrite) {
-      try {
-        existingTagKeys = readExistingTagKeys(node);
-      } catch (error) {
-        if (!(error instanceof ConstructResourceTaggerUnreadableTagsError)) {
-          throw error;
-        }
-        // Unreadable tags are treated as absent so missing keys can still be added.
-        existingTagKeys = new Set();
-      }
+    const priority = tagConflictPriorityBase + index;
+    if (priority >= AspectPriority.READONLY) {
+      throw new Error('tag conflict aspect priority exhausted.');
     }
-
-    for (const [key, value] of Object.entries(tags)) {
-      if (existingTagKeys?.has(key)) {
-        continue;
-      }
-      Tags.of(node).add(key, value, this.tagProps);
-    }
+    aspects.add(this.resolver, { priority });
   }
 }

@@ -15,7 +15,7 @@ AWS CDK aspects that apply tags to matching L1 (`CfnResource`) resources during 
 - Apply multiple key-value tags in a single aspect registration
 - Derive tag values from each matching construct, such as stack name, construct ID, or path
 - Optionally restrict tagging by construct path prefix (`pathFilter`), regular expression, or a custom predicate (`pathMatcher`)
-- Control whether existing tag keys are overwritten (`overwrite`)
+- Choose how an existing tag key is resolved (`onConflict`): keep, overwrite, or error
 - Forward CDK `TagProps` such as `priority` and `applyToLaunchedInstances` (`tagProps`)
 - Register once on a scope with `Aspects.of(scope).add(...)`
 - Register one ordered list of taggers on one or more scopes with `ConstructResourceTagger.apply`
@@ -24,9 +24,11 @@ AWS CDK aspects that apply tags to matching L1 (`CfnResource`) resources during 
 
 ## How it works
 
-Register `ConstructResourceTagger` on a scope with `Aspects.of(scope).add(...)`. `ConstructResourceTagger.apply` does the same registration for one ordered list of taggers on every scope in `scopes`. During synthesis, CDK visits each construct in that scope. The aspect applies tags when the construct is an L1 resource whose CloudFormation type is listed in `resourceTypes` and, when set, whose path matches `pathFilter` or `pathMatcher`. Tag values come from a fixed map or from a function of that construct. Existing keys are replaced unless `overwrite` is `false`. Each applied tag is added with `Tags.of(node).add`, including any `tagProps`.
+Register `ConstructResourceTagger` on a scope with `Aspects.of(scope).add(...)`. `ConstructResourceTagger.apply` does the same registration for one ordered list of taggers on every scope in `scopes`. During synthesis, CDK visits each construct in that scope. The aspect selects an L1 resource whose CloudFormation type is listed in `resourceTypes` and, when set, whose path matches `pathFilter` or `pathMatcher`. Tag values come from a fixed map or from a function of that construct.
 
-Constructs that are not L1 resources, whose CloudFormation type is not listed, or whose path does not match, are left unchanged. When `overwrite` is `false`, tag keys that are already present are also left unchanged. `Tags.of` does not add a `Tags` property on resource types that CloudFormation does not tag, such as `AWS::IAM::Policy`.
+Conflict resolution runs in a later aspect, after CDK has expanded `Tags.of` onto the resource and before read-only aspects. `onConflict` chooses the result for a key that already exists. `overwrite` (the default) applies the policy value when its priority is greater than or equal to the existing tag. `keep` leaves the existing tag unless the policy priority is strictly higher. `error` fails synthesis when a comparable existing value differs, and also when that value is still an unresolved token. A missing key is added in every mode. `keep` and `error` fail synthesis when the resource has no tag manager. `overwrite` does not add a `Tags` property on resource types that CloudFormation does not tag, such as `AWS::IAM::Policy`.
+
+Constructs that are not L1 resources, whose CloudFormation type is not listed, or whose path does not match, are left unchanged. `tagProps` supplies `priority`, `applyToLaunchedInstances`, `includeResourceTypes`, and `excludeResourceTypes`. With the default conflict mode, a later tagger overwrites the same key when tag priorities are equal.
 
 `ConstructResourceTagValidator` checks that required tag keys are present on matching L1 resources. It does not apply tags. Register it after the taggers on the same scope when those taggers should satisfy the check. Aspects run in registration order. A missing key, or tags that cannot be read, adds an error annotation and synthesis fails. Resources of other types, and resources outside `pathFilter` or `pathMatcher`, are left unchanged.
 
@@ -216,10 +218,13 @@ Aspects.of(stack).add(
 
 ### Respecting existing tags
 
-By default, configured tags overwrite existing keys with the same name. Set `overwrite: false` to keep manually defined tags and add only missing keys:
+`onConflict` defaults to `overwrite`. `keep` leaves an existing tag when its priority is greater than or equal to the policy priority, and adds keys that are absent.
+
+Tags written directly on a CloudFormation resource use CDK priority 50. The policy priority defaults to 100, so `keep` with the default priority still replaces those property tags. Set `tagProps.priority` to 50 or lower to keep them:
 
 ```typescript
 import { CfnBucket } from 'aws-cdk-lib/aws-s3';
+import { ConstructResourceTagger, TagConflict } from 'construct-resource-tagger';
 
 new CfnBucket(stack, 'Bucket', {
   bucketName: 'my-example-bucket',
@@ -230,12 +235,15 @@ Aspects.of(stack).add(
   new ConstructResourceTagger({
     resourceTypes: [CfnBucket.CFN_RESOURCE_TYPE_NAME],
     tags: { env: 'prod', team: 'platform' },
-    overwrite: false,
+    onConflict: TagConflict.KEEP,
+    tagProps: { priority: 50 },
   }),
 );
 
 // env stays "staging"; team is added as "platform"
 ```
+
+`error` fails synthesis when the existing value differs from the policy value. Use it when a conflicting tag should stop the deploy instead of being kept or replaced.
 
 ### Tag priority and other `TagProps`
 
@@ -295,7 +303,7 @@ Aspects.of(stack).add(
 | `tags` | `Record<string, string> \| ConstructResourceTagValues` | Yes | Tag key-value pairs, or a function called once per matching resource. The function receives the construct so values can use stack name, construct ID, or path |
 | `pathFilter` | `string` | No | When set, only resources whose construct path matches this prefix at `/`-delimited segment boundaries are tagged. Cannot be combined with `pathMatcher`. |
 | `pathMatcher` | `IPathMatcher` | No | Custom path matcher (`PathMatcher.pattern(...)` or `{ matches: (node) => boolean }`). Cannot be combined with `pathFilter`. |
-| `overwrite` | `boolean` | No | When `false`, skip tag keys that already exist on the resource (default: `true`) |
+| `onConflict` | `TagConflict` | No | `keep` leaves an existing tag unless the policy priority is higher. `overwrite` applies the policy tag when its priority is greater than or equal to the existing tag (default). `error` fails synthesis when a comparable existing value differs |
 | `tagProps` | `TagProps` | No | Options forwarded to `Tags.of(node).add(...)`, such as `priority` and `applyToLaunchedInstances` |
 
 `ConstructResourceTagger.apply` accepts the following options.
@@ -303,7 +311,7 @@ Aspects.of(stack).add(
 | Option | Type | Required | Description |
 |--------|------|----------|-------------|
 | `scopes` | `IConstruct[]` | Yes | Scopes that receive every tagger. Must contain at least one scope. |
-| `taggers` | `ConstructResourceTagger[]` | Yes | Aspects registered on each scope, in array order. A later tagger overwrites the same key when priorities are equal. Must contain at least one tagger. |
+| `taggers` | `ConstructResourceTagger[]` | Yes | Aspects registered on each scope, in array order. With the default conflict mode, a later tagger overwrites the same key when tag priorities are equal. Must contain at least one tagger. |
 
 `ConstructResourceTagValidator` accepts the following options.
 
