@@ -40,6 +40,21 @@ export const resolveTags = (
 };
 
 /**
+ * Whether the tag is applied to instances an Auto Scaling group launches.
+ * Callers pass this enum. `TagManager.setTag` still receives a boolean.
+ */
+enum LaunchedInstanceTagging {
+  /**
+   * Apply the tag to launched instances.
+   */
+  APPLY = 'apply',
+  /**
+   * Leave launched instances untagged.
+   */
+  SKIP = 'skip',
+}
+
+/**
  * Applies one policy tag with `setTag`.
  * A later `Tags.of` aspect cannot be registered from this priority: aspect
  * stabilization rejects an earlier-priority aspect after this one has run.
@@ -51,9 +66,14 @@ const applyTag = (
   key: string,
   value: string,
   priority: number,
-  applyToLaunchedInstances: boolean,
+  launchedInstanceTagging: LaunchedInstanceTagging,
 ): void => {
-  tagManager.setTag(key, value, priority, applyToLaunchedInstances);
+  tagManager.setTag(
+    key,
+    value,
+    priority,
+    launchedInstanceTagging === LaunchedInstanceTagging.APPLY,
+  );
 };
 
 /**
@@ -68,10 +88,10 @@ const resolveKeptTag = (
   value: string,
   existing: AppliedTag | undefined,
   policyPriority: number,
-  applyToLaunchedInstances: boolean,
+  launchedInstanceTagging: LaunchedInstanceTagging,
 ): void => {
   if (existing === undefined) {
-    applyTag(tagManager, key, value, policyPriority, applyToLaunchedInstances);
+    applyTag(tagManager, key, value, policyPriority, launchedInstanceTagging);
     return;
   }
   if (existing.value === undefined) {
@@ -87,7 +107,7 @@ const resolveKeptTag = (
     return;
   }
   if (policyPriority > existing.priority) {
-    applyTag(tagManager, key, value, policyPriority, applyToLaunchedInstances);
+    applyTag(tagManager, key, value, policyPriority, launchedInstanceTagging);
   }
 };
 
@@ -132,10 +152,12 @@ export class ResolveConstructResourceTags implements IAspect {
 
     const tags = resolveTags(this.tags, node);
     const policyPriority = this.tagProps?.priority ?? defaultTagPriority;
-    const applyToLaunchedInstances = this.tagProps?.applyToLaunchedInstances !== false;
+    const launchedInstanceTagging = this.tagProps?.applyToLaunchedInstances === false
+      ? LaunchedInstanceTagging.SKIP
+      : LaunchedInstanceTagging.APPLY;
     if (this.onConflict === TagConflict.OVERWRITE) {
       for (const [key, value] of Object.entries(tags)) {
-        applyTag(tagManager, key, value, policyPriority, applyToLaunchedInstances);
+        applyTag(tagManager, key, value, policyPriority, launchedInstanceTagging);
       }
       return;
     }
@@ -160,7 +182,7 @@ export class ResolveConstructResourceTags implements IAspect {
         value,
         applied.get(key),
         policyPriority,
-        applyToLaunchedInstances,
+        launchedInstanceTagging,
       );
     }
   }
