@@ -122,7 +122,7 @@ const constructResourceTaggerProps: ConstructResourceTaggerProps = { ... }
 | **Name** | **Type** | **Description** |
 | --- | --- | --- |
 | <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.resourceTypes">resourceTypes</a></code> | <code>string[]</code> | CloudFormation type names of target L1 resources (for example, `CfnBucket.CFN_RESOURCE_TYPE_NAME`). Must contain at least one entry. |
-| <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.tags">tags</a></code> | <code>{[ key: string ]: string} \| <a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a></code> | Tag key-value pairs applied to each matching resource, or a function that returns them for that resource. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.tags">tags</a></code> | <code><a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a> \| {[ key: string ]: string}</code> | Tag key-value pairs applied to each matching resource, or a function that returns them for that resource. |
 | <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.onConflict">onConflict</a></code> | <code><a href="#construct-resource-tagger.TagConflict">TagConflict</a></code> | How to resolve a tag key that already exists after CDK expands tags. |
 | <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.pathFilter">pathFilter</a></code> | <code>string</code> | Optional construct path prefix matched at `/`-delimited segment boundaries. `"Prod"` matches `Stack/Prod` and `Stack/Prod/Bucket`, but not `Stack/NonProd`. |
 | <code><a href="#construct-resource-tagger.ConstructResourceTaggerProps.property.pathMatcher">pathMatcher</a></code> | <code><a href="#construct-resource-tagger.IPathMatcher">IPathMatcher</a></code> | Optional matcher that decides whether a construct should be tagged. |
@@ -145,10 +145,10 @@ CloudFormation type names of target L1 resources (for example, `CfnBucket.CFN_RE
 ##### `tags`<sup>Required</sup> <a name="tags" id="construct-resource-tagger.ConstructResourceTaggerProps.property.tags"></a>
 
 ```typescript
-public readonly tags: {[ key: string ]: string} | ConstructResourceTagValues;
+public readonly tags: ConstructResourceTagValues | {[ key: string ]: string};
 ```
 
-- *Type:* {[ key: string ]: string} | <a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a>
+- *Type:* <a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a> | {[ key: string ]: string}
 
 Tag key-value pairs applied to each matching resource, or a function that returns them for that resource.
 
@@ -234,7 +234,7 @@ const constructResourceTagPolicyProps: ConstructResourceTagPolicyProps = { ... }
 | **Name** | **Type** | **Description** |
 | --- | --- | --- |
 | <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps.property.resourceTypes">resourceTypes</a></code> | <code>string[]</code> | CloudFormation type names of target L1 resources (for example, `CfnBucket.CFN_RESOURCE_TYPE_NAME`). Must contain at least one entry. |
-| <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps.property.tags">tags</a></code> | <code>{[ key: string ]: string} \| <a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a></code> | Tag key-value pairs applied to each matching resource, or a function that returns them for that resource. |
+| <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps.property.tags">tags</a></code> | <code><a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a> \| {[ key: string ]: string}</code> | Tag key-value pairs applied to each matching resource, or a function that returns them for that resource. |
 | <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps.property.onConflict">onConflict</a></code> | <code><a href="#construct-resource-tagger.TagConflict">TagConflict</a></code> | How to resolve a tag key that already exists after CDK expands tags. |
 | <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps.property.pathFilter">pathFilter</a></code> | <code>string</code> | Optional construct path prefix matched at `/`-delimited segment boundaries. `"Prod"` matches `Stack/Prod` and `Stack/Prod/Bucket`, but not `Stack/NonProd`. |
 | <code><a href="#construct-resource-tagger.ConstructResourceTagPolicyProps.property.pathMatcher">pathMatcher</a></code> | <code><a href="#construct-resource-tagger.IPathMatcher">IPathMatcher</a></code> | Optional matcher that decides whether a construct is selected. |
@@ -257,10 +257,10 @@ CloudFormation type names of target L1 resources (for example, `CfnBucket.CFN_RE
 ##### `tags`<sup>Required</sup> <a name="tags" id="construct-resource-tagger.ConstructResourceTagPolicyProps.property.tags"></a>
 
 ```typescript
-public readonly tags: {[ key: string ]: string} | ConstructResourceTagValues;
+public readonly tags: ConstructResourceTagValues | {[ key: string ]: string};
 ```
 
-- *Type:* {[ key: string ]: string} | <a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a>
+- *Type:* <a href="#construct-resource-tagger.ConstructResourceTagValues">ConstructResourceTagValues</a> | {[ key: string ]: string}
 
 Tag key-value pairs applied to each matching resource, or a function that returns them for that resource.
 
